@@ -15,6 +15,13 @@
                         <field name="hanout_expense_total" widget="statinfo"
                                string="Dépenses"/>
                     </button>
+                    <button name="action_hanout_open_z_report"
+                            class="oe_stat_button"
+                            icon="fa-file-invoice"
+                            type="object"
+                            invisible="state not in ['closing_control', 'closed'] or z_validated">
+                        <field name="z_report_status" widget="statinfo" string="Z-Report"/>
+                    </button>
                 </xpath>
                 <xpath expr="//sheet" position="inside">
                     <notebook>
@@ -29,6 +36,26 @@
                                            invisible="state != 'closed'"/>
                                     <field name="cash_register_difference"
                                            invisible="state != 'closed'"/>
+                                </group>
+                                <group string="Z-Report" invisible="state not in ['closing_control', 'closed']">
+                                    <field name="z_validated" readonly="1"/>
+                                    <field name="z_validated_by" readonly="1" invisible="not z_validated"/>
+                                    <field name="z_validated_at" readonly="1" invisible="not z_validated"/>
+                                    <field name="z_difference" readonly="1" widget="monetary"
+                                           options="{'currency_field': 'currency_id'}"/>
+                                    <field name="z_counted_total" readonly="1" widget="monetary"
+                                           options="{'currency_field': 'currency_id'}"/>
+                                    <button name="action_hanout_open_z_report"
+                                            type="object"
+                                            string="Ouvrir Z-Report"
+                                            class="btn-primary"
+                                            icon="fa-file-invoice"
+                                            invisible="z_validated"
+                                            groups="hanout_gest.group_hanout_gerant"/>
+                                    <field name="z_report_filename" readonly="1"
+                                           invisible="not z_validated"/>
+                                    <field name="z_report_pdf" filename="z_report_filename"
+                                           readonly="1" invisible="not z_validated"/>
                                 </group>
                             </group>
                             <group string="Dépenses de la session">

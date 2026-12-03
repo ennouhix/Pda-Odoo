@@ -5,7 +5,7 @@
         <menuitem id="menu_hanout_root"
                   name="Hanout"
                   sequence="146"
-                  groups="group_hanout_caissier"/>
+                  groups="hanout_gest.group_hanout_caissier,base.group_system"/>
 
         <!-- Premier menu du caissier : un clic mène à la caisse. -->
         <menuitem id="menu_hanout_sell"
@@ -42,6 +42,41 @@
                   action="action_hanout_debtor"
                   sequence="10"/>
 
+        <menuitem id="menu_hanout_stock"
+                  name="Stock"
+                  parent="menu_hanout_root"
+                  sequence="16"/>
+
+        <menuitem id="menu_hanout_stock_alert"
+                  name="Alertes de rupture"
+                  parent="menu_hanout_stock"
+                  action="action_hanout_stock_alert"
+                  sequence="10"/>
+
+        <menuitem id="menu_hanout_stock_operation"
+                  name="Réappro &amp; inventaire"
+                  parent="menu_hanout_stock"
+                  action="action_hanout_stock_operation"
+                  sequence="20"/>
+
+        <menuitem id="menu_hanout_purchase"
+                  name="Achats"
+                  parent="menu_hanout_root"
+                  sequence="17"/>
+
+        <menuitem id="menu_hanout_receipt"
+                  name="Réceptions à traiter"
+                  parent="menu_hanout_purchase"
+                  action="action_hanout_receipt_picking"
+                  sequence="10"/>
+
+        <menuitem id="menu_hanout_purchase_order"
+                  name="Commandes fournisseurs"
+                  parent="menu_hanout_purchase"
+                  action="action_hanout_purchase_order"
+                  groups="hanout_gest.group_hanout_gerant"
+                  sequence="20"/>
+
         <menuitem id="menu_hanout_shop"
                   name="Magasins"
                   parent="menu_hanout_root"
@@ -51,7 +86,7 @@
         <menuitem id="menu_hanout_configuration"
                   name="Configuration"
                   parent="menu_hanout_root"
-                  groups="group_hanout_gerant"
+                  groups="hanout_gest.group_hanout_gerant"
                   sequence="90"/>
 
         <menuitem id="menu_hanout_shop_config"

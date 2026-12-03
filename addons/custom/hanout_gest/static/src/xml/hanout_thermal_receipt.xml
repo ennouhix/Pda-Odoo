@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates id="template" xml:space="preserve">
+
+    <!-- ============================================================= -->
+    <!-- Ticket thermique 58mm : format compact pour imprimante ticket -->
+    <!-- Police monospace, pas de logo, QR code recherche commande    -->
+    <!-- ============================================================= -->
+    <t t-name="hanout_gest.ThermalReceipt" owl="1">
+        <div class="hanout_thermal_receipt" t-att-data-width="config.hanout_receipt_format">
+            <!-- En-tête magasin -->
+            <div class="thermal-header text-center">
+                <div class="thermal-zellige"/>
+                <div class="thermal-shop-name" t-out="config.hanout_shop_name or config.name"/>
+                <t t-if="config.hanout_shop_address">
+                    <div class="thermal-shop-line" t-out="config.hanout_shop_address"/>
+                </t>
+                <t t-if="config.hanout_shop_phone">
+                    <div class="thermal-shop-line">☎ <t t-out="config.hanout_shop_phone"/></div>
+                </t>
+                <div class="thermal-zellige thermal-zellige-thin"/>
+            </div>
+
+            <!-- Infos ticket -->
+            <div class="thermal-info">
+                <div class="thermal-row">
+                    <span class="thermal-label">Ticket:</span>
+                    <span class="thermal-value" t-out="order.pos_reference or order.name"/>
+                </div>
+                <div class="thermal-row">
+                    <span class="thermal-label">Date:</span>
+                    <span class="thermal-value" t-out="widget.format_datetime(order.date_order)"/>
+                </div>
+                <div class="thermal-row">
+                    <span class="thermal-label">Caissier:</span>
+                    <span class="thermal-value" t-out="order.user_id.name"/>
+                </div>
+                <t t-if="order.partner_id">
+                    <div class="thermal-row">
+                        <span class="thermal-label">Client:</span>
+                        <span class="thermal-value" t-out="order.partner_id.name"/>
+                    </div>
+                </t>
+            </div>
+
+            <hr class="thermal-divider"/>
+
+            <!-- Lignes de commande -->
+            <div class="thermal-lines">
+                <t t-foreach="order.lines" t-as="line" t-key="line.id">
+                    <div class="thermal-line">
+                        <div class="thermal-line-main">
+                            <span class="thermal-line-name" t-out="line.product_id.display_name"/>
+                            <span class="thermal-line-qty" t-if="line.qty !== 1">
+                                × <t t-out="widget.format_float(line.qty, line.product_id.uom_id)"/>
+                            </span>
+                        </div>
+                        <div class="thermal-line-price text-end">
+                            <span class="thermal-line-total" t-out="widget.format_monetary(line.price_subtotal_incl, order.currency_id)"/>
+                        </div>
+                        <t t-if="line.discount > 0">
+                            <div class="thermal-line-discount text-end text-muted" style="font-size: 10px;">
+                                Remise: <t t-out="line.discount"/>%
+                            </div>
+                        </t>
+                    </div>
+                </t>
+            </div>
+
+            <hr class="thermal-divider"/>
+
+            <!-- Totaux -->
+            <div class="thermal-totals">
+                <div class="thermal-row">
+                    <span class="thermal-label">Total HT</span>
+                    <span class="thermal-value" t-out="widget.format_monetary(order.amount_untaxed, order.currency_id)"/>
+                </div>
+                <div class="thermal-row">
+                    <span class="thermal-label">TVA</span>
+                    <span class="thermal-value" t-out="widget.format_monetary(order.amount_tax, order.currency_id)"/>
+                </div>
+                <div class="thermal-row thermal-total">
+                    <span class="thermal-label">TOTAL TTC</span>
+                    <span class="thermal-value" t-out="widget.format_monetary(order.amount_total, order.currency_id)"/>
+                </div>
+            </div>
+
+            <hr class="thermal-divider"/>
+
+            <!-- Paiements -->
+            <div class="thermal-payments">
+                <div class="thermal-payments-title">MODES DE PAIEMENT</div>
+                <t t-foreach="order.payment_ids" t-as="payment" t-key="payment.id">
+                    <div class="thermal-row">
+                        <span class="thermal-label" t-out="payment.payment_method_id.name"/>
+                        <span class="thermal-value" t-out="widget.format_monetary(payment.amount, order.currency_id)"/>
+                    </div>
+                </t>
+                <t t-if="order.amount_paid > order.amount_total">
+                    <div class="thermal-row thermal-change">
+                        <span class="thermal-label">Rendu monnaie</span>
+                        <span class="thermal-value" t-out="widget.format_monetary(order.amount_paid - order.amount_total, order.currency_id)"/>
+                    </div>
+                </t>
+            </div>
+
+            <hr class="thermal-divider"/>
+
+            <!-- QR Code pour recherche commande -->
+            <t t-if="order.config.hanout_receipt_qr_code">
+                <div class="thermal-qr text-center">
+                    <img t-att-src="'/report/barcode/QR/' + order.pos_reference + '?width=120width=120&height=120height=120'"
+                         alt="QR Code ticket"
+                         style="width: 120px; height: 120px;"/>
+                    <div class="thermal-qr-caption" style="font-size: 9px; margin-top: 4px;">
+                        Scanner pour retrouver le ticket
+                    </div>
+                </div>
+                <hr class="thermal-divider"/>
+            </t>
+
+            <!-- Pied de ticket bilingue -->
+            <div class="thermal-thanks text-center">
+                <div class="thermal-zellige thermal-zellige-thin"/>
+                <div class="thermal-thanks-ar">شكرا لزيارتكم</div>
+                <div class="thermal-thanks-fr">Merci de votre visite !</div>
+                <div class="thermal-thanks-sub">À bientôt, inchallah</div>
+                <div class="thermal-zellige thermal-zellige-thin"/>
+            </div>
+
+            <!-- Coupe auto (ESC/POS) - géré par l'imprimante via le driver -->
+        </div>
+    </t>
+
+    <!-- Template pour impression directe (POS Printer) -->
+    <t t-name="hanout_gest.ThermalReceiptRaw" owl="1">
+        <t t-call="hanout_gest.ThermalReceipt"/>
+    </t>
+
+</templates>

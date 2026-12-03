@@ -24,10 +24,21 @@
         <!-- ============================================================= -->
         <!-- Magasin hanout                                                -->
         <!-- ============================================================= -->
+        <!-- Stock de la boutique, distinct de WH/Stock : la réappro fait
+             WH/Stock -> WH/Hanout Casablanca, et la caisse vend depuis le
+             hanout (et non depuis le stock de l'entrepôt). -->
+        <record id="stock_location_hanout_casa" model="stock.location">
+            <field name="name">Hanout Casablanca</field>
+            <field name="usage">internal</field>
+            <field name="location_id" model="stock.warehouse" eval="obj(ref('stock.warehouse0')).view_location_id"/>
+            <field name="barcode">HCS-LOC</field>
+        </record>
+
         <record id="shop_hanout_casa" model="hanout.shop">
             <field name="name">Hanout Casablanca</field>
             <field name="code">HCS</field>
             <field name="warehouse_id" ref="stock.warehouse0"/>
+            <field name="stock_location_id" ref="stock_location_hanout_casa"/>
             <field name="phone">05 22 00 11 22</field>
             <field name="address">12 rue du marché, Casablanca</field>
             <field name="note">Magasin de test : épicerie de quartier, une caisse,
@@ -77,6 +88,7 @@
             <field name="default_code">EAU-15</field>
             <field name="barcode">6110000000010</field>
             <field name="list_price">4.50</field>
+            <field name="is_storable">True</field>
             <field name="available_in_pos">True</field>
             <field name="pos_categ_ids" eval="[(6, 0, [ref('pos_categ_epicerie')])]"/>
             <field name="taxes_id" eval="[(5, 0, 0)]"/>
@@ -88,6 +100,7 @@
             <field name="default_code">PAIN-500</field>
             <field name="barcode">6110000000027</field>
             <field name="list_price">2.00</field>
+            <field name="is_storable">True</field>
             <field name="available_in_pos">True</field>
             <field name="pos_categ_ids" eval="[(6, 0, [ref('pos_categ_epicerie')])]"/>
             <field name="taxes_id" eval="[(5, 0, 0)]"/>
@@ -99,6 +112,7 @@
             <field name="default_code">LAIT-1</field>
             <field name="barcode">6110000000034</field>
             <field name="list_price">7.50</field>
+            <field name="is_storable">True</field>
             <field name="available_in_pos">True</field>
             <field name="pos_categ_ids" eval="[(6, 0, [ref('pos_categ_epicerie')])]"/>
             <field name="taxes_id" eval="[(5, 0, 0)]"/>
@@ -110,6 +124,7 @@
             <field name="default_code">THE-200</field>
             <field name="barcode">6110000000041</field>
             <field name="list_price">15.00</field>
+            <field name="is_storable">True</field>
             <field name="available_in_pos">True</field>
             <field name="pos_categ_ids" eval="[(6, 0, [ref('pos_categ_epicerie')])]"/>
             <field name="taxes_id" eval="[(5, 0, 0)]"/>
@@ -121,6 +136,7 @@
             <field name="default_code">SUCRE-1</field>
             <field name="barcode">6110000000058</field>
             <field name="list_price">11.00</field>
+            <field name="is_storable">True</field>
             <field name="available_in_pos">True</field>
             <field name="pos_categ_ids" eval="[(6, 0, [ref('pos_categ_epicerie')])]"/>
             <field name="taxes_id" eval="[(5, 0, 0)]"/>
@@ -132,6 +148,7 @@
             <field name="default_code">CAFE-250</field>
             <field name="barcode">6110000000065</field>
             <field name="list_price">32.00</field>
+            <field name="is_storable">True</field>
             <field name="available_in_pos">True</field>
             <field name="pos_categ_ids" eval="[(6, 0, [ref('pos_categ_epicerie')])]"/>
             <field name="taxes_id" eval="[(5, 0, 0)]"/>
@@ -143,6 +160,7 @@
             <field name="default_code">OEUF-6</field>
             <field name="barcode">6110000000072</field>
             <field name="list_price">12.00</field>
+            <field name="is_storable">True</field>
             <field name="available_in_pos">True</field>
             <field name="pos_categ_ids" eval="[(6, 0, [ref('pos_categ_epicerie')])]"/>
             <field name="taxes_id" eval="[(5, 0, 0)]"/>
@@ -154,6 +172,7 @@
             <field name="default_code">SAVON-1</field>
             <field name="barcode">6110000000089</field>
             <field name="list_price">7.50</field>
+            <field name="is_storable">True</field>
             <field name="available_in_pos">True</field>
             <field name="pos_categ_ids" eval="[(6, 0, [ref('pos_categ_epicerie')])]"/>
             <field name="taxes_id" eval="[(5, 0, 0)]"/>
@@ -163,9 +182,22 @@
         <!-- ============================================================= -->
         <!-- Caisse hanout simplifiée                                      -->
         <!-- ============================================================= -->
+        <!-- Type d'opération dédié : les ventes de la caisse sortent du
+             stock du hanout, pas de WH/Stock. -->
+        <record id="picking_type_hanout_casa" model="stock.picking.type">
+            <field name="name">Caisse Hanout Casablanca</field>
+            <field name="code">outgoing</field>
+            <field name="sequence_code">HCS</field>
+            <field name="warehouse_id" ref="stock.warehouse0"/>
+            <field name="default_location_src_id" ref="stock_location_hanout_casa"/>
+            <field name="default_location_dest_id" ref="stock.stock_location_customers"/>
+            <field name="sequence">20</field>
+        </record>
+
         <record id="pos_config_hanout_casa" model="pos.config">
             <field name="name">Caisse Hanout Casablanca</field>
             <field name="hanout_shop_id" ref="shop_hanout_casa"/>
+            <field name="picking_type_id" ref="picking_type_hanout_casa"/>
             <field name="pricelist_id" ref="pricelist_hanout"/>
             <field name="payment_method_ids" eval="[(6, 0, [ref('payment_method_especes'), ref('payment_method_credit')])]"/>
             <field name="hanout_simple_mode" eval="True"/>
@@ -175,6 +207,30 @@
             <field name="iface_tipproduct" eval="False"/>
             <field name="use_pricelist" eval="False"/>
             <field name="show_product_images" eval="True"/>
+        </record>
+
+        <!-- ============================================================= -->
+        <!-- Achat fournisseur d'exemple                                   -->
+        <!-- ============================================================= -->
+        <record id="partner_fournisseur_atlas" model="res.partner">
+            <field name="name">Grossiste Atlas — boissons &amp; épicerie</field>
+            <field name="supplier_rank">1</field>
+            <field name="phone">05 22 44 55 66</field>
+            <field name="street">Zone industrielle Sidi Bernoussi</field>
+            <field name="city">Casablanca</field>
+        </record>
+
+        <!-- Commande en brouillon : la confirmer depuis Hanout > Achats pour
+             tester la réception guidée au scan. -->
+        <record id="purchase_order_atlas" model="purchase.order">
+            <field name="partner_id" ref="partner_fournisseur_atlas"/>
+            <field name="hanout_shop_id" ref="shop_hanout_casa"/>
+            <field name="origin">Réassort semaine</field>
+            <field name="order_line" model="product.template" eval="[
+                (0, 0, {'product_id': obj(ref('product_eau')).product_variant_id.id, 'product_qty': 12.0, 'price_unit': 3.20}),
+                (0, 0, {'product_id': obj(ref('product_lait')).product_variant_id.id, 'product_qty': 10.0, 'price_unit': 5.50}),
+                (0, 0, {'product_id': obj(ref('product_the')).product_variant_id.id, 'product_qty': 6.0, 'price_unit': 11.00}),
+            ]"/>
         </record>
 
         <!-- ============================================================= -->

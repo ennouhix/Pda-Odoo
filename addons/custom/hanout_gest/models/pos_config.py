@@ -42,6 +42,23 @@ class PosConfig(models.Model):
              "client, note ni remboursement. Le bouton d'encaissement et le "
              "paiement rapide restent disponibles.",
     )
+    hanout_receipt_format = fields.Selection(
+        selection=[
+            ('58mm', '58 mm (thermal)'),
+            ('80mm', '80 mm (standard)'),
+        ],
+        string="Format ticket thermique",
+        default='58mm',
+        help="Format du ticket imprimé sur imprimante thermique. "
+             "58 mm = ticket compact pour petite imprimante (ex: Epson TM-T20). "
+             "80 mm = ticket standard plus large.",
+    )
+    hanout_receipt_qr_code = fields.Boolean(
+        string="QR Code sur ticket",
+        default=True,
+        help="Imprimer un QR code sur le ticket pour permettre la recherche "
+             "de la commande (retour, réclamation, fidélité).",
+    )
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -112,6 +129,30 @@ class PosConfig(models.Model):
                     config=config.display_name,
                     shop=config.hanout_shop_id.display_name,
                 ))
+
+    def hanout_shop_quantities(self, product_ids):
+        """Stock du magasin, recalculé à la demande de la caisse.
+
+        Les quantités chargées à l'ouverture de la session vieillissent :
+        une vente, une réapprovisionnement ou un inventaire les rend
+        fausses. La caisse rappelle cette méthode après chaque ticket et
+        quand elle reprend le focus pour afficher le stock réel.
+        """
+        self.ensure_one()
+        products = self.env['product.product'].browse(product_ids)
+        # Le calcul est déjà en sudo sur les quant : la caisse d'un caissier
+        # doit pouvoir lire le stock sans le groupe Inventory.
+        quantities = self.sudo().env['product.product']._hanout_shop_quantities(
+            products, self,
+        )
+        templates = {}
+        for product in products:
+            template_id = product.product_tmpl_id.id
+            templates[template_id] = (
+                templates.get(template_id, 0.0)
+                + quantities.get(product.id, 0.0)
+            )
+        return {'products': quantities, 'templates': templates}
 
     def _hanout_ensure_credit_method(self):
         """Retourner le moyen de paiement « Crédit carnet » de la société.

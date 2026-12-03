@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+
+        <record id="view_hanout_stock_operation_form" model="ir.ui.view">
+            <field name="name">hanout.stock.operation.form</field>
+            <field name="model">hanout.stock.operation</field>
+            <field name="arch" type="xml">
+                <form string="Réappro &amp; inventaire">
+                    <header>
+                        <button name="action_apply"
+                                type="object"
+                                string="Valider"
+                                class="btn-primary"
+                                invisible="state == 'done'"/>
+                        <button name="action_new_operation"
+                                type="object"
+                                string="Nouveau scan"
+                                invisible="state != 'done'"/>
+                        <field name="state" widget="statusbar" statusbar_visible="draft,done"/>
+                    </header>
+                    <sheet>
+                        <div class="oe_title">
+                            <h1>
+                                <field name="name" readonly="1"/>
+                            </h1>
+                        </div>
+                        <group>
+                            <group>
+                                <field name="operation" widget="radio"/>
+                                <field name="shop_id"/>
+                                <field name="barcode" placeholder="Scanner le code-barres…"/>
+                                <field name="product_id"/>
+                                <field name="product_qty_available"/>
+                                <field name="quantity"/>
+                                <field name="product_uom_id"/>
+                            </group>
+                            <group>
+                                <field name="source_location_id" invisible="operation != 'restock'"/>
+                                <field name="shop_location_id"/>
+                                <field name="picking_id" invisible="not picking_id"/>
+                                <field name="user_id" widget="many2one_avatar_user"/>
+                                <field name="date" invisible="not date"/>
+                                <field name="company_id" groups="base.group_multi_company"/>
+                            </group>
+                        </group>
+                        <group string="Notes">
+                            <field name="note" nolabel="1" colspan="2"/>
+                        </group>
+                    </sheet>
+                </form>
+            </field>
+        </record>
+
+        <record id="view_hanout_stock_operation_list" model="ir.ui.view">
+            <field name="name">hanout.stock.operation.list</field>
+            <field name="model">hanout.stock.operation</field>
+            <field name="arch" type="xml">
+                <list string="Réappro &amp; inventaire">
+                    <field name="date"/>
+                    <field name="operation"/>
+                    <field name="shop_id"/>
+                    <field name="product_id"/>
+                    <field name="quantity"/>
+                    <field name="product_uom_id"/>
+                    <field name="state" widget="badge"
+                           decoration-success="state == 'done'"
+                           decoration-warning="state == 'draft'"/>
+                    <field name="user_id" widget="many2one_avatar_user" optional="show"/>
+                    <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                </list>
+            </field>
+        </record>
+
+        <record id="view_hanout_stock_operation_search" model="ir.ui.view">
+            <field name="name">hanout.stock.operation.search</field>
+            <field name="model">hanout.stock.operation</field>
+            <field name="arch" type="xml">
+                <search string="Rechercher une opération de stock">
+                    <field name="product_id"/>
+                    <field name="barcode"/>
+                    <field name="shop_id"/>
+                    <filter name="filter_draft" string="À valider"
+                            domain="[('state', '=', 'draft')]"/>
+                    <filter name="filter_done" string="Validées"
+                            domain="[('state', '=', 'done')]"/>
+                    <separator/>
+                    <filter name="filter_restock" string="Réapprovisionnements"
+                            domain="[('operation', '=', 'restock')]"/>
+                    <filter name="filter_inventory" string="Inventaires"
+                            domain="[('operation', '=', 'inventory')]"/>
+                    <group>
+                        <filter name="group_shop" string="Magasin"
+                                context="{'group_by': 'shop_id'}"/>
+                        <filter name="group_operation" string="Opération"
+                                context="{'group_by': 'operation'}"/>
+                        <filter name="group_date" string="Date"
+                                context="{'group_by': 'date:day'}"/>
+                    </group>
+                </search>
+            </field>
+        </record>
+
+        <record id="action_hanout_stock_operation" model="ir.actions.act_window">
+            <field name="name">Réappro &amp; inventaire</field>
+            <field name="res_model">hanout.stock.operation</field>
+            <field name="view_mode">list,form</field>
+            <field name="search_view_id" ref="view_hanout_stock_operation_search"/>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">
+                    Réapprovisionnez ou comptez votre stock au scan
+                </p>
+                <p>
+                    Scannez le code-barres d'un article, saisissez la quantité,
+                    puis validez : le transfert depuis l'entrepôt ou
+                    l'ajustement d'inventaire est enregistré dans Odoo.
+                </p>
+            </field>
+        </record>
+
+        <record id="view_hanout_stock_alert_list" model="ir.ui.view">
+            <field name="name">product.product.hanout.stock.alert.list</field>
+            <field name="model">product.product</field>
+            <field name="arch" type="xml">
+                <list string="Alertes de rupture" create="0" edit="0">
+                    <field name="display_name"/>
+                    <field name="default_code"/>
+                    <field name="barcode"/>
+                    <field name="qty_available"/>
+                    <field name="reordering_min_qty"/>
+                    <field name="uom_id"/>
+                </list>
+            </field>
+        </record>
+
+        <record id="action_hanout_stock_alert" model="ir.actions.act_window">
+            <field name="name">Alertes de rupture</field>
+            <field name="res_model">product.product</field>
+            <field name="view_mode">list</field>
+            <field name="view_id" ref="view_hanout_stock_alert_list"/>
+            <field name="domain">[('hanout_low_stock', '=', True), ('product_tmpl_id.available_in_pos', '=', True)]</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">
+                    Aucun article en rupture
+                </p>
+                <p>
+                    Les articles épuisés ou sous leur minimum de
+                    réapprovisionnement apparaissent ici. Définissez ce seuil
+                    dans les règles de réapprovisionnement de l'article.
+                </p>
+            </field>
+        </record>
+
+    </data>
+</odoo>

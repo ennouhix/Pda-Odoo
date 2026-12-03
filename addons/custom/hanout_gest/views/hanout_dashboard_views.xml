@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+
+        <!-- ============================================================= -->
+        <!-- Templates QWeb pour le tableau de bord (OWL)                  -->
+        <!-- ============================================================= -->
+        <record id="hanout_dashboard_templates" model="ir.ui.view">
+            <field name="name">hanout_gest.Dashboard</field>
+            <field name="type">qweb</field>
+            <field name="key">hanout_gest.Dashboard</field>
+            <field name="arch" type="xml">
+                <templates id="hanout_dashboard" xml:space="preserve">
+
+                    <!-- Page principale du dashboard -->
+                    <t t-name="hanout_gest.Dashboard" owl="1">
+                        <t t-if="state.shops.length === 0">
+                            <t t-call="hanout_gest.DashboardNoShop"/>
+                        </t>
+                        <t t-else="">
+                            <div class="o_hanout_dashboard p-3" t-ref="charts">
+                                <!-- En-tête avec sélecteurs -->
+                                <header class="o_hanout_dashboard_header d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                                <div class="d-flex align-items-center gap-3">
+                                    <h1 class="h4 mb-0 text-dark fw-bold">
+                                        <i class="fa fa-tachometer-alt text-primary me-2"></i>
+                                        Tableau de bord — <span t-out="state.currentShop?.name || 'Sélectionnez un magasin'"/>
+                                    </h1>
+                                    <span t-if="state.lastRefresh" class="text-muted small">
+                                        Mis à jour : <span t-out="state.lastRefresh.toLocaleTimeString('fr-MA')"/>
+                                    </span>
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <select t-attf-class="form-select form-select-sm w-auto"
+                                            t-att-value="state.currentShop?.id"
+                                            t-on-change="onShopChange"
+                                            aria-label="Choisir le magasin">
+                                        <t t-foreach="state.shops" t-as="shop">
+                                            <option t-att-value="shop.id" t-att-selected="shop.id == state.currentShop?.id"
+                                                    t-out="shop.name"/>
+                                        </t>
+                                    </select>
+                                    <div class="input-group input-group-sm" style="max-width: 320px;">
+                                        <span class="input-group-text"><i class="fa fa-calendar-alt"></i></span>
+                                        <input type="date" class="form-control"
+                                               t-att-value="state.dateFrom"
+                                               t-on-change="onDateChange"
+                                               t-att-max="state.dateTo"/>
+                                        <span class="input-group-text">→</span>
+                                        <input type="date" class="form-control"
+                                               t-att-value="state.dateTo"
+                                               t-on-change="onDateChange"
+                                               t-att-min="state.dateFrom"
+                                               t-att-max="state.today"/>
+                                    </div>
+                                    <button class="btn btn-outline-primary btn-sm"
+                                            t-on-click="onRefreshClick"
+                                            t-att-disabled="state.loading">
+                                        <i class="fa fa-sync-alt" t-attf-class="#{state.loading ? 'fa-spin' : ''}"></i>
+                                        <span class="ms-1">Rafraîchir</span>
+                                    </button>
+                                </div>
+                            </header>
+
+                                <!-- KPIs Cards -->
+                                <section class="o_hanout_kpis row g-3 mb-4">
+                                    <t t-foreach="[
+                                        {key: 'ca', icon: 'fa-money-bill-wave'},
+                                        {key: 'tickets', icon: 'fa-receipt'},
+                                        {key: 'avg_basket', icon: 'fa-shopping-basket'},
+                                        {key: 'margin', icon: 'fa-chart-line'},
+                                        {key: 'margin_rate', icon: 'fa-percentage'},
+                                        {key: 'expenses', icon: 'fa-money-bill-wave'},
+                                        {key: 'credit_balance', icon: 'fa-hand-holding-usd'},
+                                        {key: 'credit_pending', icon: 'fa-clock'},
+                                        {key: 'credit_overdue_count', icon: 'fa-exclamation-triangle'},
+                                        {key: 'low_stock_count', icon: 'fa-boxes'},
+                                    ]" t-as="kpi">
+                                        <div class="col-xl-2 col-lg-3 col-md-4 col-sm-6">
+                                            <div class="o_hanout_kpi_card card h-100 shadow-sm border-0"
+                                                 t-attf-class="border-start border-3 border-#{getKpiColor(kpi.key)}">
+                                                <div class="card-body d-flex flex-column p-3">
+                                                    <div class="d-flex justify-content-between align-items-start">
+                                                        <span class="text-muted small fw-medium" t-out="getKpiLabel(kpi.key)"/>
+                                                        <i t-attf-class="fa #{getKpiIcon(kpi.key)} text-#{getKpiColor(kpi.key)} fs-4"/>
+                                                    </div>
+                                                    <div class="mt-2 mt-auto">
+                                                        <t t-if="kpi.key in ['ca', 'avg_basket', 'margin', 'expenses', 'credit_balance', 'credit_pending']">
+                                                            <span class="fw-bold fs-4 text-dark" t-out="formatMoney(state.kpis[kpi.key])"/>
+                                                        </t>
+                                                        <t t-elif="kpi.key == 'margin_rate'">
+                                                            <span class="fw-bold fs-4 text-dark" t-out="formatPercent(state.kpis[kpi.key])"/>
+                                                        </t>
+                                                        <t t-elif="1">
+                                                            <span class="fw-bold fs-4 text-dark" t-out="formatNumber(state.kpis[kpi.key])"/>
+                                                        </t>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </section>
+
+                                <!-- Graphiques - Rangée 1 : CA 7j + Top Produits -->
+                                <section class="o_hanout_charts_row row g-3 mb-4">
+                                    <div class="col-lg-7">
+                                        <div class="card h-100 shadow-sm border-0">
+                                            <div class="card-header bg-white border-0 py-3">
+                                                <h6 class="mb-0 fw-bold text-dark"><i class="fa fa-chart-bar text-primary me-2"></i>Chiffre d'affaires — 7 derniers jours</h6>
+                                            </div>
+                                            <div class="card-body p-3" style="height: 300px;">
+                                                <canvas id="salesChart"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-5">
+                                        <div class="card h-100 shadow-sm border-0">
+                                            <div class="card-header bg-white border-0 py-3">
+                                                <h6 class="mb-0 fw-bold text-dark"><i class="fa fa-list-ol text-primary me-2"></i>Top 10 produits (30 jours)</h6>
+                                            </div>
+                                            <div class="card-body p-3" style="height: 300px;">
+                                                <canvas id="topProductsChart"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <!-- Graphiques - Rangée 2 : Dépenses + Ventes par heure -->
+                                <section class="o_hanout_charts_row row g-3 mb-4">
+                                    <div class="col-lg-5">
+                                        <div class="card h-100 shadow-sm border-0">
+                                            <div class="card-header bg-white border-0 py-3">
+                                                <h6 class="mb-0 fw-bold text-dark"><i class="fa fa-pie-chart text-primary me-2"></i>Dépenses par catégorie (30 jours)</h6>
+                                            </div>
+                                            <div class="card-body p-3" style="height: 300px;">
+                                                <canvas id="expensesChart"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-7">
+                                        <div class="card h-100 shadow-sm border-0">
+                                            <div class="card-header bg-white border-0 py-3">
+                                                <h6 class="mb-0 fw-bold text-dark"><i class="fa fa-clock text-primary me-2"></i>Ventes par heure — aujourd'hui</h6>
+                                            </div>
+                                            <div class="card-body p-3" style="height: 300px;">
+                                                <canvas id="hourlyChart"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <!-- Graphiques - Rangée 3 : Mix paiement + Tableau top produits détaillé -->
+                                <section class="o_hanout_charts_row row g-3">
+                                    <div class="col-lg-5">
+                                        <div class="card h-100 shadow-sm border-0">
+                                            <div class="card-header bg-white border-0 py-3">
+                                                <h6 class="mb-0 fw-bold text-dark"><i class="fa fa-credit-card text-primary me-2"></i>Répartition des paiements</h6>
+                                            </div>
+                                            <div class="card-body p-3" style="height: 300px;">
+                                                <canvas id="paymentChart"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-7">
+                                        <div class="card h-100 shadow-sm border-0">
+                                            <div class="card-header bg-white border-0 py-3">
+                                                <h6 class="mb-0 fw-bold text-dark"><i class="fa fa-table text-primary me-2"></i>Détail Top 10 produits</h6>
+                                            </div>
+                                            <div class="card-body p-0">
+                                                <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+                                                    <table class="table table-sm table-hover mb-0">
+                                                        <thead class="sticky-top bg-light">
+                                                            <tr>
+                                                                <th class="ps-3">Produit</th>
+                                                                <th class="text-center">Qté</th>
+                                                                <th class="text-end pe-3">CA</th>
+                                                                <th class="text-end pe-3">Marge</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <t t-foreach="state.topProducts" t-as="product">
+                                                                <tr>
+                                                                    <td class="ps-3 fw-medium" t-out="product.name"/>
+                                                                    <td class="text-center" t-out="product.qty"/>
+                                                                    <td class="text-end pe-3 fw-medium" t-out="formatMoney(product.amount)"/>
+                                                                    <td class="text-end pe-3 text-success" t-out="formatMoney(product.margin)"/>
+                                                                </tr>
+                                                            </t>
+                                                            <tr t-if="!state.topProducts.length">
+                                                                <td colspan="4" class="text-center text-muted py-4">Aucune vente sur la période</td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <!-- Indicateur de chargement -->
+                                <div t-if="state.loading" class="o_hanout_loading_overlay position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
+                                     style="background: rgba(255,255,255,0.8); z-index: 1000;">
+                                    <div class="text-center">
+                                        <div class="spinner-border text-primary mb-2" role="status"></div>
+                                        <div class="text-muted">Actualisation des données...</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+                    </t>
+
+                    <!-- Page "Aucun magasin configuré" -->
+                    <t t-name="hanout_gest.DashboardNoShop" owl="1">
+                        <div class="o_hanout_dashboard_empty p-5 text-center">
+                            <div class="mb-4"><i class="fa fa-store text-muted" style="font-size: 4rem;"></i></div>
+                            <h3 class="text-dark mb-3">Aucun magasin hanout configuré</h3>
+                            <p class="text-muted mb-4">Créez d'abord un magasin dans <strong>Hanout › Configuration › Magasins</strong> pour accéder au tableau de bord.</p>
+                            <a t-attf-href="/web#action=hanout_gest.action_hanout_shop" class="btn btn-primary">
+                                <i class="fa fa-plus me-2"></i>Créer un magasin
+                            </a>
+                        </div>
+                    </t>
+
+                </templates>
+            </field>
+        </record>
+
+        <!-- ============================================================= -->
+        <!-- Action client pour le tableau de bord (page web OWL)          -->
+        <!-- ============================================================= -->
+        <record id="action_hanout_dashboard" model="ir.actions.client">
+            <field name="name">Tableau de bord</field>
+            <field name="tag">hanout_dashboard</field>
+            <field name="target">main</field>
+        </record>
+
+        <!-- Menu principal : Tableau de bord en premier pour le gérant -->
+        <menuitem id="menu_hanout_dashboard"
+                  name="Tableau de bord"
+                  parent="menu_hanout_root"
+                  action="action_hanout_dashboard"
+                  sequence="1"
+                  groups="hanout_gest.group_hanout_gerant,base.group_system"/>
+
+    </data>
+</odoo>

@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+
+        <!-- Paper format 80mm thermique -->
+        <record id="paperformat_hanout_z_report" model="report.paperformat">
+            <field name="name">Hanout Z-Report 80mm</field>
+            <field name="default" eval="True"/>
+            <field name="format">custom</field>
+            <field name="page_width">80</field>
+            <field name="page_height">297</field>
+            <field name="margin_top">3</field>
+            <field name="margin_bottom">3</field>
+            <field name="margin_left">3</field>
+            <field name="margin_right">3</field>
+            <field name="header_line" eval="False"/>
+            <field name="header_spacing">0</field>
+            <field name="orientation">Portrait</field>
+        </record>
+
+        <!-- Report definition -->
+        <record id="action_report_hanout_z_report" model="ir.actions.report">
+            <field name="name">Z-Report Hanout</field>
+            <field name="model">hanout.z_report</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">hanout_gest.report_hanout_z_report</field>
+            <field name="report_file">hanout_gest.report_hanout_z_report</field>
+            <field name="print_report_name">"Z-Report - %s" % (object.session_id.name)</field>
+            <field name="paperformat_id" ref="paperformat_hanout_z_report"/>
+            <field name="binding_model_id" ref="model_hanout_z_report"/>
+            <field name="binding_type">report</field>
+        </record>
+
+        <!-- Template principal -->
+        <template id="report_hanout_z_report">
+            <t t-call="web.html_container">
+                <t t-set="o" t-value="docs[0]"/>
+                <t t-set="session" t-value="o.session_id"/>
+                <t t-set="shop" t-value="session.hanout_shop_id"/>
+                <t t-set="config" t-value="session.config_id"/>
+                <t t-set="currency" t-value="o.currency_id"/>
+                <div class="hanout_zreport_page" style="width: 74mm; font-family: 'DejaVu Sans Mono', monospace; font-size: 10px; line-height: 1.3; padding: 2mm;">
+                    <!-- En-tête magasin (style ticket hanout) -->
+                    <div class="text-center mb-2">
+                        <div class="hanout-zellige" style="height: 8px; background-size: 8px 8px; margin: 3px 0; opacity: 0.8;"></div>
+                        <div style="font-size: 14px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; margin: 2px 0;" t-out="shop.name or config.name"/>
+                        <div style="font-size: 10px; letter-spacing: 1px; margin: 1px 0;">Z-REPORT DE CLÔTURE</div>
+                        <div class="hanout-zellige" style="height: 4px; background-size: 8px 8px; margin: 3px 0; opacity: 0.8;"></div>
+                    </div>
+
+                    <!-- Infos session -->
+                    <div style="font-size: 9px; margin-bottom: 3px;">
+                        <div><strong>Session:</strong> <span t-out="session.name"/></div>
+                        <div><strong>Caisse:</strong> <span t-out="config.name"/></div>
+                        <div><strong>Magasin:</strong> <span t-out="shop.name or '—'"/></div>
+                        <div><strong>Ouverture:</strong> <span t-out="session.start_at"/></div>
+                        <div><strong>Clôture:</strong> <span t-out="session.stop_at or '—'"/></div>
+                        <div><strong>Caissier:</strong> <span t-out="session.user_id.name"/></div>
+                        <div><strong>Validé par:</strong> <span t-out="o.validated_by.name"/></div>
+                        <div><strong>Validation:</strong> <span t-out="session.z_validated_at"/></div>
+                    </div>
+
+                    <hr style="border-top: 1px dashed #000; margin: 3px 0;"/>
+
+                    <!-- Montants théoriques -->
+                    <div style="font-size: 9px; margin-bottom: 2px;">
+                        <div style="font-weight: bold; text-decoration: underline;">MONTANTS THÉORIQUES</div>
+                        <table style="width: 100%; font-size: 9px;">
+                            <tr><td>Total ventes (TTC)</td><td class="text-end" t-out="session.total_payments_amount" t-options="{'widget': 'monetary', 'display_currency': currency}"/></tr>
+                            <tr><td>  dont espèces (brut)</td><td class="text-end" t-out="o.theoretical_cash" t-options="{'widget': 'monetary', 'display_currency': currency}"/></tr>
+                            <tr><td>  dont non-espèces</td><td class="text-end" t-out="o.non_cash_payments" t-options="{'widget': 'monetary', 'display_currency': currency}"/></tr>
+                        </table>
+                    </div>
+
+                    <hr style="border-top: 1px dashed #000; margin: 2px 0;"/>
+
+                    <!-- Dépenses hanout -->
+                    <div style="font-size: 9px; margin-bottom: 2px;">
+                        <div style="font-weight: bold; text-decoration: underline;">DÉPENSES HANOUT DU JOUR</div>
+                        <t t-if="session.hanout_expense_ids">
+                            <t t-foreach="session.hanout_expense_ids" t-as="exp">
+                                <div><span t-out="exp.name"/> (<span t-out="exp.category"/>)</div>
+                                <div class="text-end" style="margin-left: 10px;" t-out="exp.amount" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
+                            </t>
+                        </t>
+                        <t t-else="">
+                            <div class="text-muted">Aucune dépense</div>
+                        </t>
+                        <hr style="border-top: 1px solid #000; margin: 1px 0;"/>
+                        <div><strong>Total dépenses</strong></div>
+                        <div class="text-end" style="margin-left: 10px;" t-out="o.hanout_expenses" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
+                    </div>
+
+                    <hr style="border-top: 1px dashed #000; margin: 2px 0;"/>
+
+                    <!-- Théorique ajusté -->
+                    <div style="font-size: 9px; margin-bottom: 2px;">
+                        <div style="font-weight: bold; text-decoration: underline;">THÉORIQUE AJUSTÉ (RÉFÉRENCE COMPTAGE)</div>
+                        <table style="width: 100%;">
+                            <tr><td>Espèces brutes</td><td class="text-end" t-out="o.theoretical_cash" t-options="{'widget': 'monetary', 'display_currency': currency}"/></tr>
+                            <tr><td style="color: #dc3545;">- Dépenses hanout</td><td class="text-end" style="color: #dc3545;">- <span t-out="o.hanout_expenses" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td></tr>
+                            <hr style="border-top: 1px solid #000; margin: 1px 0;"/>
+                            <tr><td><strong>THÉORIQUE AJUSTÉ</strong></td><td class="text-end"><strong t-out="o.adjusted_theoretical" t-options="{'widget': 'monetary', 'display_currency': currency}"/></td></tr>
+                        </table>
+                    </div>
+
+                    <hr style="border-top: 1px dashed #000; margin: 2px 0;"/>
+
+                    <!-- Comptage effectif -->
+                    <div style="font-size: 9px; margin-bottom: 2px;">
+                        <div style="font-weight: bold; text-decoration: underline;">COMPTAGE EFFECTIF PAR COUPURE</div>
+                        <table style="width: 100%; font-size: 9px;">
+                            <thead>
+                                <tr><th>Coupure</th><th class="text-center">Qté</th><th class="text-end">Sous-total</th></tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="[
+                                    {'field': 'z_count_200', 'label': '200 DH', 'value': 200.0},
+                                    {'field': 'z_count_100', 'label': '100 DH', 'value': 100.0},
+                                    {'field': 'z_count_50', 'label': '50 DH', 'value': 50.0},
+                                    {'field': 'z_count_20', 'label': '20 DH', 'value': 20.0},
+                                    {'field': 'z_count_10', 'label': '10 DH', 'value': 10.0},
+                                    {'field': 'z_count_5', 'label': '5 DH', 'value': 5.0},
+                                    {'field': 'z_count_2', 'label': '2 DH', 'value': 2.0},
+                                    {'field': 'z_count_1', 'label': '1 DH', 'value': 1.0},
+                                    {'field': 'z_count_050', 'label': '0.50 DH', 'value': 0.50},
+                                    {'field': 'z_count_020', 'label': '0.20 DH', 'value': 0.20},
+                                    {'field': 'z_count_010', 'label': '0.10 DH', 'value': 0.10},
+                                    {'field': 'z_count_005', 'label': '0.05 DH', 'value': 0.05},
+                                    {'field': 'z_count_001', 'label': '0.01 DH', 'value': 0.01},
+                                ]" t-as="denom">
+                                    <t t-if="o[denom['field']]">
+                                        <tr>
+                                            <td><span t-out="denom['label']"/></td>
+                                            <td class="text-center"><span t-out="o[denom['field']]"/></td>
+                                            <td class="text-end" t-out="denom['value'] * o[denom['field']]" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
+                                        </tr>
+                                    </t>
+                                </t>
+                            </tbody>
+                            <tfoot>
+                                <tr style="border-top: 2px solid #000; font-weight: bold;">
+                                    <td>TOTAL COMPTÉ</td><td></td><td class="text-end" t-out="o.counted_total" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <hr style="border-top: 1px dashed #000; margin: 2px 0;"/>
+
+                    <!-- Écart -->
+                    <div style="font-size: 9px; margin-bottom: 2px;">
+                        <div style="font-weight: bold; text-decoration: underline;">RÉSULTAT CLÔTURE</div>
+                        <table style="width: 100%;">
+                            <tr><td>Théorique ajusté</td><td class="text-end" t-out="o.adjusted_theoretical" t-options="{'widget': 'monetary', 'display_currency': currency}"/></tr>
+                            <tr><td>Total compté</td><td class="text-end" t-out="o.counted_total" t-options="{'widget': 'monetary', 'display_currency': currency}"/></tr>
+                            <hr style="border-top: 1px solid #000; margin: 1px 0;"/>
+                            <tr>
+                                <td><strong>ÉCART</strong></td>
+                                <td class="text-end">
+                                    <strong t-att-style="'color: #dc3545;' if o.is_over else 'color: #28a745;'" t-out="o.difference" t-options="{'widget': 'monetary', 'display_currency': currency}"/>
+                                </td>
+                            </tr>
+                        </table>
+                        <div class="text-center mt-1" style="font-size: 10px;" t-att-class="'text-danger' if o.is_over else 'text-success'">
+                            <t t-if="o.is_over">SURPLUS EN CAISSE</t>
+                            <t t-elif="o.is_under">MANQUANT EN CAISSE</t>
+                            <t t-else="">CLÔTURE PARFAITE ✓</t>
+                        </div>
+                    </div>
+
+                    <hr style="border-top: 1px dashed #000; margin: 2px 0;"/>
+
+                    <!-- Commentaire écart -->
+                    <t t-if="o.validation_note">
+                        <div style="font-size: 9px; margin-bottom: 2px;">
+                            <div style="font-weight: bold; text-decoration: underline;">COMMENTAIRE SUR L'ÉCART</div>
+                            <div style="white-space: pre-wrap; font-style: italic;" t-out="o.validation_note"/>
+                        </div>
+                        <hr style="border-top: 1px dashed #000; margin: 2px 0;"/>
+                    </t>
+
+                    <!-- Signature -->
+                    <div style="font-size: 9px; text-align: center; margin-top: 5px;">
+                        <div style="margin-top: 10px;">
+                            <div style="border-top: 1px solid #000; width: 60%; margin: 0 auto;"></div>
+                            <div class="mt-1"><strong>Signature du gérant</strong></div>
+                            <div class="text-muted" t-out="o.validated_by.name"/>
+                        </div>
+                    </div>
+
+                    <div class="hanout-zellige" style="height: 4px; background-size: 8px 8px; margin: 3px 0; opacity: 0.8;"></div>
+                    <div class="text-center text-muted" style="font-size: 8px;">
+                        Document généré automatiquement — Hanout Gestion Odoo
+                    </div>
+                </div>
+            </t>
+        </template>
+
+    </data>
+</odoo>

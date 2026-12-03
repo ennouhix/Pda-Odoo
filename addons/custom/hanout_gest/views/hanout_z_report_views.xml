@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+
+        <!-- ============================================================= -->
+        <!-- Wizard Z-Report : clôture guidée                              -->
+        <!-- ============================================================= -->
+        <record id="view_hanout_z_report_form" model="ir.ui.view">
+            <field name="name">hanout.z_report.form</field>
+            <field name="model">hanout.z_report</field>
+            <field name="arch" type="xml">
+                <form string="Clôture Z-Report" create="0" edit="0" delete="0">
+                    <header>
+                        <button name="action_previous"
+                                type="object"
+                                string="Précédent"
+                                class="btn-secondary"
+                                invisible="state in ['step1', 'done']"/>
+                        <button name="action_next"
+                                type="object"
+                                string="Suivant"
+                                class="btn-primary"
+                                invisible="state in ['step4', 'done']"/>
+                        <button name="action_validate"
+                                type="object"
+                                string="Valider le Z-Report"
+                                class="btn-success"
+                                invisible="state != 'step4'"
+                                groups="hanout_gest.group_hanout_gerant"/>
+                        <button name="action_download_pdf"
+                                type="object"
+                                string="Télécharger le PDF"
+                                class="btn-outline-primary"
+                                invisible="state != 'done'"/>
+                        <button string="Fermer" class="btn-secondary" special="cancel"/>
+                    </header>
+
+                    <sheet>
+                        <field name="state" invisible="1"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="company_id" invisible="1"/>
+                        <field name="is_over" invisible="1"/>
+                        <field name="is_under" invisible="1"/>
+
+                        <!-- ÉTAPE 1 : Vérification session -->
+                        <div class="alert alert-info" invisible="state != 'step1'">
+                            <strong>Étape 1/4 — Vérification.</strong>
+                            Contrôlez les montants théoriques avant de procéder au comptage.
+                        </div>
+                        <group string="Session" invisible="state != 'step1'">
+                            <field name="session_id"/>
+                            <field name="config_id"/>
+                            <field name="shop_id"/>
+                        </group>
+                        <group string="Montants théoriques" invisible="state != 'step1'">
+                            <field name="theoretical_cash" widget="monetary"/>
+                            <field name="hanout_expenses" widget="monetary"/>
+                            <field name="adjusted_theoretical" widget="monetary"/>
+                            <field name="non_cash_payments" widget="monetary"/>
+                        </group>
+                        <div class="alert alert-secondary" invisible="state != 'step1'">
+                            <i class="fa fa-info-circle me-1"/>
+                            Le <strong>théorique ajusté</strong> est la référence pour votre
+                            comptage : il déduit déjà les dépenses de caisse (transport,
+                            électricité, salaires...).
+                        </div>
+
+                        <!-- ÉTAPE 2 : Comptage espèces par coupure -->
+                        <div class="alert alert-info" invisible="state != 'step2'">
+                            <strong>Étape 2/4 — Comptage des espèces.</strong>
+                            Saisissez le nombre de billets et de pièces pour chaque coupure.
+                        </div>
+                        <group invisible="state != 'step2'">
+                            <group string="Billets">
+                                <field name="z_count_200"/>
+                                <field name="z_count_100"/>
+                                <field name="z_count_50"/>
+                                <field name="z_count_20"/>
+                                <field name="z_count_10"/>
+                            </group>
+                            <group string="Pièces">
+                                <field name="z_count_5"/>
+                                <field name="z_count_2"/>
+                                <field name="z_count_1"/>
+                                <field name="z_count_050"/>
+                                <field name="z_count_020"/>
+                                <field name="z_count_010"/>
+                                <field name="z_count_005"/>
+                                <field name="z_count_001"/>
+                            </group>
+                        </group>
+                        <group string="Total compté" invisible="state != 'step2'">
+                            <field name="counted_total" widget="monetary"/>
+                        </group>
+                        <div class="alert alert-secondary" invisible="state != 'step2'">
+                            <i class="fa fa-lightbulb me-1"/>
+                            Le total se calcule automatiquement à partir des coupures saisies.
+                        </div>
+
+                        <!-- ÉTAPE 3 : Récapitulatif + écart -->
+                        <div class="alert alert-info" invisible="state != 'step3'">
+                            <strong>Étape 3/4 — Récapitulatif.</strong>
+                            Vérifiez l'écart entre le compté et le théorique ajusté.
+                        </div>
+                        <group invisible="state != 'step3'">
+                            <group string="Comparaison">
+                                <field name="adjusted_theoretical" widget="monetary"/>
+                                <field name="counted_total" widget="monetary"/>
+                                <field name="difference" widget="monetary"/>
+                                <field name="difference_abs" widget="monetary"/>
+                            </group>
+                            <group string="Détail du comptage">
+                                <field name="z_count_200" readonly="1"/>
+                                <field name="z_count_100" readonly="1"/>
+                                <field name="z_count_50" readonly="1"/>
+                                <field name="z_count_20" readonly="1"/>
+                                <field name="z_count_10" readonly="1"/>
+                                <field name="z_count_5" readonly="1"/>
+                                <field name="z_count_2" readonly="1"/>
+                                <field name="z_count_1" readonly="1"/>
+                                <field name="z_count_050" readonly="1"/>
+                                <field name="z_count_020" readonly="1"/>
+                                <field name="z_count_010" readonly="1"/>
+                                <field name="z_count_005" readonly="1"/>
+                                <field name="z_count_001" readonly="1"/>
+                            </group>
+                        </group>
+                        <div class="alert alert-warning" invisible="state != 'step3' or difference == 0">
+                            <i class="fa fa-exclamation-triangle me-1"/>
+                            <strong>Écart détecté.</strong> Un commentaire sera demandé à
+                            l'étape de validation pour expliquer la différence.
+                        </div>
+                        <div class="alert alert-success" invisible="state != 'step3' or difference != 0">
+                            <i class="fa fa-check-circle me-1"/>
+                            <strong>Parfait !</strong> Le comptage correspond exactement au théorique.
+                        </div>
+
+                        <!-- ÉTAPE 4 : Validation gérant -->
+                        <div class="alert alert-info" invisible="state != 'step4'">
+                            <strong>Étape 4/4 — Validation.</strong>
+                            Le gérant valide la clôture après vérification de l'écart.
+                        </div>
+                        <group string="Validation" invisible="state != 'step4'">
+                            <field name="validated_by"/>
+                            <field name="difference" widget="monetary"/>
+                        </group>
+                        <group string="Commentaire sur l'écart" invisible="state != 'step4'">
+                            <field name="validation_note"
+                                   placeholder="Ex : erreur de comptage sur les billets de 20 DH, différence de 40 DH..."/>
+                        </group>
+                        <div class="alert alert-warning" invisible="state != 'step4' or difference == 0">
+                            <i class="fa fa-exclamation-triangle me-1"/>
+                            Un écart a été détecté : justifiez-le dans le commentaire avant de valider.
+                        </div>
+                        <div class="alert alert-success" invisible="state != 'step4' or difference != 0">
+                            <i class="fa fa-check-circle me-1"/>
+                            Aucun écart détecté. La validation générera le Z-Report officiel.
+                        </div>
+
+                        <!-- ÉTAPE DONE : Résultat -->
+                        <group string="Z-Report validé" invisible="state != 'done'">
+                            <field name="z_report_filename"/>
+                            <field name="z_report_pdf" filename="z_report_filename"/>
+                            <field name="difference" widget="monetary" readonly="1"/>
+                            <field name="validated_by" readonly="1"/>
+                        </group>
+                        <div class="alert alert-success" invisible="state != 'done'">
+                            <i class="fa fa-check-circle me-1"/>
+                            Le Z-Report a été validé : la session est officiellement clôturée.
+                            Le PDF peut être téléchargé ci-dessus.
+                        </div>
+                    </sheet>
+                </form>
+            </field>
+        </record>
+
+        <record id="action_hanout_z_report" model="ir.actions.act_window">
+            <field name="name">Clôture Z-Report</field>
+            <field name="res_model">hanout.z_report</field>
+            <field name="view_mode">form</field>
+            <field name="target">new</field>
+        </record>
+
+    </data>
+</odoo>

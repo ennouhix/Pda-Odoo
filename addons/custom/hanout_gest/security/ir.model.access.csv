@@ -4,4 +4,15 @@ access_hanout_shop_gerant,hanout.shop gerant,model_hanout_shop,group_hanout_gera
 access_hanout_expense_caissier,hanout.expense caissier,model_hanout_expense,group_hanout_caissier,1,1,1,0
 access_hanout_expense_gerant,hanout.expense gerant,model_hanout_expense,group_hanout_gerant,1,1,1,1
 access_hanout_credit_payment_caissier,hanout.credit.payment caissier,model_hanout_credit_payment,group_hanout_caissier,1,1,1,1
+access_hanout_stock_operation_caissier,hanout.stock.operation caissier,model_hanout_stock_operation,group_hanout_caissier,1,1,1,0
+access_hanout_stock_operation_gerant,hanout.stock.operation gerant,model_hanout_stock_operation,group_hanout_gerant,1,1,1,1
 access_hanout_credit_payment_gerant,hanout.credit.payment gerant,model_hanout_credit_payment,group_hanout_gerant,1,1,1,1
+access_hanout_receipt_caissier,hanout.receipt caissier,model_hanout_receipt,group_hanout_caissier,1,1,1,1
+access_hanout_receipt_gerant,hanout.receipt gerant,model_hanout_receipt,group_hanout_gerant,1,1,1,1
+access_hanout_receipt_line_caissier,hanout.receipt.line caissier,model_hanout_receipt_line,group_hanout_caissier,1,1,1,1
+access_hanout_receipt_line_gerant,hanout.receipt.line gerant,model_hanout_receipt_line,group_hanout_gerant,1,1,1,1
+access_hanout_z_report_caissier,hanout.z_report caissier,model_hanout_z_report,group_hanout_caissier,1,1,1,0
+access_hanout_z_report_gerant,hanout.z_report gerant,model_hanout_z_report,group_hanout_gerant,1,1,1,1
+access_hanout_dashboard_caissier,hanout.dashboard caissier,model_hanout_dashboard,group_hanout_caissier,1,0,0,0
+access_hanout_dashboard_gerant,hanout.dashboard gerant,model_hanout_dashboard,group_hanout_gerant,1,0,0,0
+access_hanout_dashboard_admin,hanout.dashboard admin,model_hanout_dashboard,base.group_system,1,0,0,0

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="hanout_stock_badge" xml:space="preserve">
+    <!-- Niveau de stock et alerte sur la tuile produit : le stock affiché est
+         celui du magasin (emplacement du hanout), et non le stock global qui
+         inclut la réserve de l'entrepôt. Les valeurs sont lues par les
+         getters hanoutStockQty / hanoutMinQty de ProductCard. -->
+    <t t-inherit="point_of_sale.ProductCard" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('product-content')]" position="after">
+            <span t-if="props.product and props.product.is_storable"
+                  t-attf-class="o_hanout_stock_level #{this.hanoutStockQty &lt;= 0 ? 'o_hanout_stock_empty' : ''}">
+                <t t-out="'Stock : ' + this.hanoutStockLevel"/>
+            </span>
+            <span t-if="props.product and props.product.is_storable and this.hanoutStockQty &lt;= 0"
+                  class="o_hanout_stock_badge o_hanout_rupture">Rupture</span>
+            <span t-elif="props.product and props.product.is_storable and this.hanoutMinQty &gt; 0 and this.hanoutStockQty &lt;= this.hanoutMinQty"
+                  class="o_hanout_stock_badge o_hanout_faible">Stock faible</span>
+        </xpath>
+    </t>
+</templates>

@@ -8,12 +8,24 @@
             <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
             <field name="arch" type="xml">
                 <xpath expr="//div[@id='title']" position="after">
-                    <group name="hanout_shop">
+                    <group name="hanout_shop" string="Configuration Hanout">
                         <field name="hanout_shop_id"
                                placeholder="Sélectionner le magasin hanout"
                                readonly="has_active_session"/>
                         <field name="hanout_simple_mode"/>
                     </group>
+
+                    <group name="hanout_receipt" string="Ticket thermique" invisible="not hanout_shop_id">
+                        <field name="hanout_receipt_format"/>
+                        <field name="hanout_receipt_qr_code"/>
+                    </group>
+
+                    <div class="mt-2 mb-2" invisible="not hanout_shop_id">
+                        <div class="hanout_print_test" style="display: inline-block;">
+                            <!-- Bouton test impression injecté via JS -->
+                        </div>
+                    </div>
+
                     <div class="mt-2 mb-2">
                         <button name="open_ui"
                                 type="object"

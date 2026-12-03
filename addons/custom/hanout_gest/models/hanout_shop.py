@@ -50,6 +50,15 @@ class HanoutShop(models.Model):
         ondelete='restrict',
         help="Entrepôt dont le stock alimente ce magasin.",
     )
+    stock_location_id = fields.Many2one(
+        comodel_name='stock.location',
+        string="Emplacement du magasin",
+        domain="[('usage', '=', 'internal'), '|', ('company_id', '=', False), ('company_id', '=', company_id)]",
+        ondelete='restrict',
+        help="Emplacement où se trouve le stock vendu en boutique. À défaut, "
+             "le module utilise l'emplacement source de la caisse Point de Vente, "
+             "puis l'emplacement de stock de l'entrepôt.",
+    )
     pos_config_ids = fields.One2many(
         comodel_name='pos.config',
         inverse_name='hanout_shop_id',
@@ -94,6 +103,23 @@ class HanoutShop(models.Model):
             for shop in self.filtered('sequence_id'):
                 shop.sequence_id.sudo().prefix = shop._ticket_sequence_prefix()
         return result
+
+    def _hanout_stock_location(self):
+        """Emplacement de stock du magasin pour la réappro et l'inventaire.
+
+        Priorité à l'emplacement saisi sur la fiche magasin, puis à
+        l'emplacement source de la caisse Point de Vente active, puis à
+        l'emplacement de stock de l'entrepôt.
+        """
+        self.ensure_one()
+        if self.stock_location_id:
+            return self.stock_location_id
+        configs = self.pos_config_ids.filtered('active') or self.pos_config_ids
+        for config in configs:
+            location = config.picking_type_id.default_location_src_id
+            if location:
+                return location
+        return self.warehouse_id.lot_stock_id
 
     def _ticket_sequence_prefix(self):
         """Préfixe de numérotation des tickets du magasin."""
@@ -154,4 +180,17 @@ class HanoutShop(models.Model):
                 raise ValidationError(
                     "L'entrepôt sélectionné n'appartient pas à la société "
                     "du magasin."
+                )
+
+    @api.constrains('stock_location_id', 'company_id')
+    def _check_stock_location_company(self):
+        """Vérifier que l'emplacement de stock est bien celui de la société."""
+        for shop in self:
+            if (
+                shop.stock_location_id.company_id
+                and shop.stock_location_id.company_id != shop.company_id
+            ):
+                raise ValidationError(
+                    "L'emplacement de stock sélectionné n'appartient pas à "
+                    "la société du magasin."
                 )

@@ -11,6 +11,7 @@
                     <field name="name"/>
                     <field name="company_id" groups="base.group_multi_company"/>
                     <field name="warehouse_id"/>
+                    <field name="stock_location_id"/>
                     <field name="pos_config_ids" widget="many2many_tags"/>
                 </list>
             </field>
@@ -44,6 +45,7 @@
                                 <field name="code" placeholder="Ex. H1"/>
                                 <field name="company_id" groups="base.group_multi_company"/>
                                 <field name="warehouse_id"/>
+                                <field name="stock_location_id"/>
                                 <field name="phone" placeholder="Ex. 06 12 34 56 78"/>
                                 <field name="address" placeholder="Ex. 12 rue du marché, Casablanca"/>
                             </group>

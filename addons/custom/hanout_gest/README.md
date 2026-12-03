@@ -2,7 +2,8 @@
 
 Gestion d'une boutique de proximité (hanout) sur **Odoo 19 Community**.
 Ce module est une couche métier posée sur Point de Vente et Inventaire : la
-vente, le catalogue, le stock et la comptabilité restent ceux d'Odoo.
+vente, le catalogue, le stock et la comptabilité restent ceux d'Odoo. Le scan
+rapide réutilise le service `pda_base` du dépôt.
 
 Guide fonctionnel imprimable, toutes fonctions expliquées écran par écran :
 [docs/HANOUT_GUIDE.pdf](../../../docs/HANOUT_GUIDE.pdf), régénérable avec
@@ -31,13 +32,15 @@ Guide fonctionnel imprimable, toutes fonctions expliquées écran par écran :
   `Gérant Hanout` (configuration et suppression des dépenses).
 * **Mode caisse simplifié** (`pos.config.hanout_simple_mode`, actif par
   défaut) : interface POS épurée pour le caissier — grandes tuiles produits et
-  catégories, gros bouton d'encaissement, pavé quantité/prix/remise et actions
+  catégories, gros bouton d'encaissement, pavé prix/remise et actions
   avancées masqués (client, note, remboursement, historique des tickets),
-  paiement rapide en espèces. Le bouton **Appliquer le mode hanout simple** de
+  paiement rapide en espèces. Le pavé numérique reste disponible pour **saisir
+  la quantité** d'une ligne sélectionnée : taper le nombre puis **Qty**. Le bouton **Appliquer le mode hanout simple** de
   la caisse règle tout d'un coup (caisse fermée obligatoire). Le **retour
   client** reste accessible via le bouton « Autres actions » : c'est la seule
   action avancée conservée (pas d'annulation de commande, ni de note client,
-  ni de liste de prix).
+  ni de liste de prix). Un article ajouté par erreur se retire directement
+  avec la **croix ✕** affichée sur sa ligne de ticket.
 * **Ticket / facture hanout** : le ticket imprimé affiche en en-tête le nom
   du magasin (majuscules), son adresse et son téléphone, puis le numéro de
   ticket, la date, le caissier, le détail des articles, le total, les
@@ -82,6 +85,85 @@ pas encore en comptabilité, il n'apparaît donc ni dans la liste des débiteurs
 ni dans le solde réglable avant la clôture de la caisse ; le dépassement de
 plafond est refusé au moment où le ticket est enregistré, donc après la
 validation sur l'écran de caisse, avec le message d'erreur Odoo standard.
+
+## Lot 3 — Alertes de rupture et réappro au scan (livré)
+
+* **Badge de rupture sur les tuiles de la caisse** : `Rupture` quand le stock
+disponible est épuisé, `Stock faible` quand il atteint le **minimum de
+réapprovisionnement** de l'article (`reordering_min_qty`, somme des règles de
+réapprovisionnement Odoo). Un article sans règle n'est signalé qu'une fois
+épuisé. Le stock lu est celui du **magasin** (emplacement du hanout), pas le
+stock global qui inclut la réserve de l'entrepôt.
+* **Hanout > Stock > Alertes de rupture** : liste des articles vendus en caisse
+épuisés ou sous leur seuil, avec stock disponible, seuil et code-barres.
+* **Hanout > Stock > Réappro & inventaire** : un seul écran, deux opérations.
+  Le caissier scanne le code-barres (l'article se renseigne seul), saisit la
+  quantité, puis valide :
+  * **Réapprovisionnement** : transfert interne entrepôt → emplacement du
+    magasin, validé immédiatement, avec contrôle du stock disponible dans
+    l'entrepôt ;
+  * **Inventaire** : le stock du magasin est aligné sur la quantité comptée
+    (ajustement d'inventaire natif).
+  L'historique (qui, quand, quel article, quel transfert) reste consultable
+  dans la liste des opérations ; le bouton **Nouveau scan** enchaîne la saisie
+  suivante. Le code-barres est résolu côté serveur à l'enregistrement : scanner
+  puis enregistrer suffit, sans sélectionner l'article à la main.
+* **Emplacement du magasin** : nouveau champ `Emplacement du magasin` sur la
+  fiche magasin. À défaut, le module prend l'emplacement source de la caisse
+  Point de Vente, puis l'emplacement de stock de l'entrepôt.
+* Les articles suivis par lot ou numéro de série sont refusés par le scan
+  rapide : utiliser le module de scan complet (`pda_base`).
+* Les consommables et les services n'ont pas de stock : le scan les signale
+  et la validation est refusée (Odoo n'autorise pas de quant pour eux), et
+  ils ne reçoivent jamais de badge « Rupture » en caisse.
+
+## Lot 3 (suite) — Stock visible et vente bloquée à zéro (livré)
+
+* **Niveau de stock sur chaque tuile** : les articles suivis en stock affichent
+  `Stock : N`, quantité disponible dans l'emplacement du magasin (fond rouge
+  quand elle est nulle).
+* **Vente bloquée à zéro** : un article épuisé en boutique ne peut plus être
+  ajouté au panier, ni par la tuile ni par le scan. Un message prévient le
+  caissier (`… : stock épuisé en boutique, la vente est bloquée.`) ; le
+  contrôle tient compte de la quantité déjà mise dans la commande en cours et
+  laisse passer les retours.
+* **Stock réel en cours de session** : après chaque ticket encaissé, la caisse
+  relit le stock du magasin (`pos.config.hanout_shop_quantities`) et met à
+  jour les tuiles ; le même rechargement se fait quand la fenêtre de caisse
+  reprend le focus, ce qui couvre une réapprovisionnement ou un inventaire
+  saisis dans le back-office. Hors ligne, les dernières quantités connues
+  restent affichées.
+
+## Lot 4 — Achats fournisseurs et réception guidée (livré)
+
+Les achats restent des commandes fournisseur Odoo (`purchase.order`) : le
+module ajoute le lien avec la boutique et un écran de réception simplifié.
+
+* **Commande rattachée à un magasin** : nouveau champ *Magasin hanout* sur la
+  demande d'achat (pré-rempli quand la société n'a qu'une boutique). À la
+  confirmation, le bon de réception est rangé directement dans
+  l'emplacement de stock du magasin, prêt à être vendu — pour un entrepôt
+  configuré en réception à une étape. Un circuit à deux ou trois étapes
+  (contrôle qualité, entrée) garde son fonctionnement standard.
+* **Hanout > Achats > Commandes fournisseurs** : liste des commandes
+  rattachées à un magasin. La création et la confirmation sont réservées au
+  gérant (droit Achats ajouté au groupe *Gérant Hanout*).
+* **Hanout > Achats > Réceptions à traiter** : la liste des bons de réception
+  en attente, avec le bouton **Réception guidée** (également disponible sur
+  la commande et sur le bon de réception). L'écran de réception remplace la
+  page courante (pas de fenêtre), affiche les articles attendus avec une
+  quantité reçue **à zéro**, et se pilote simplement : un scan de
+  code-barres augmente de 1 la quantité reçue, la colonne **Reçu** se saisit
+  directement au clavier, le bouton **Tout recevoir** remplit tout d'un coup
+  et **Valider la réception** enregistre puis ramène à la liste. Sans
+  douchette, le bloc **Saisie manuelle** permet en plus de rechercher un
+  article par nom ou référence et d'ajouter sa quantité.
+* **Livraison partielle** : Odoo crée automatiquement un reliquat (bon de
+  réception suivant) pour la quantité manquante ; le stock reçu entre
+  immédiatement dans la boutique.
+* **Contrôles** : réception impossible sur un bon clôturé, quantité reçue
+  supérieure à la commande refusée, articles suivis par lot ou numéro de
+  série renvoyés vers la réception standard d'Odoo.
 
 ## Démarrer la caisse depuis le module hanout
 
@@ -135,7 +217,14 @@ magasin. Affecter les utilisateurs aux groupes `Caissier Hanout` /
    « Règlement carnet » encaisse un paiement partiel.
 2. En cours de journée, **Hanout > Caisse > Dépenses** enregistre les sorties
    d'espèces non marchandes (ou via le bouton « Dépenses » de la session).
-3. À la clôture, l'onglet **Clôture hanout** de la session affiche le fond de
+3. **Stock** : les tuiles de la caisse signalent les articles en rupture ou
+   sous leur seuil. **Hanout > Stock > Réappro & inventaire** enregistre une
+   entrée au scan ; **Hanout > Stock > Alertes de rupture** liste ce qui
+   manque.
+4. **Achats** : **Hanout > Achats > Commandes fournisseurs** pour commander
+   (gérant), puis **Réceptions à traiter > Réception guidée** pour enregistrer
+   la livraison au scan. La marchandise entre dans le stock de la boutique.
+5. À la clôture, l'onglet **Clôture hanout** de la session affiche le fond de
    caisse, le total des dépenses, le théorique ajusté et l'écart.
 
 ## Tests
@@ -149,8 +238,6 @@ docker compose run --rm odoo odoo -d hanout_dev -u hanout_gest \
 
 | Lot | Contenu |
 | --- | --- |
-| 3 | Alertes de rupture en caisse, réappro, inventaire rapide par scan (`pda_base`) |
-| 4 | Achats fournisseurs et réception guidée |
 | 5 | Tableau de bord gérant : CA, marge, top produits, dettes |
 | 6 | Industrialisation : sauvegardes, mises à jour, formation caissier |
 

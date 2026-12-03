@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hanout_gest.ThermalPrintTestButton">
+        <button t-on-click="onTestPrint"
+                class="btn btn-outline-primary btn-sm hanout_print_test"
+                t-att-disabled="state.loading">
+            <i class="fa fa-print me-1"></i>
+            <t t-if="state.loading">
+                <i class="fa fa-spinner fa-spin me-1"></i>Test en cours...
+            </t>
+            <t t-else="">Test impression thermique</t>
+        </button>
+    </t>
+</templates>

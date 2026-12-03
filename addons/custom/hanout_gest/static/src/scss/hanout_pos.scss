@@ -12,10 +12,13 @@
         display: none !important;
     }
 
-    /* Pas de pavé quantité/prix/remise : le caissier encaisse avec les
-     * grandes tuiles et le bouton de paiement. */
-    .numpad {
-        display: none !important;
+    /* Pavé numérique conservé pour saisir la quantité d'une ligne : chiffres,
+     * +/-/., ⌫ et la touche « Qty ». Les modes prix et remise ne sont pas
+     * proposés au caissier ; leurs cases restent dans la grille pour que les
+     * autres touches ne se décalent pas. */
+    .o_hanout_numpad_hidden {
+        visibility: hidden !important;
+        pointer-events: none;
     }
 
     /* Dans la barre d'actions, on ne garde que le bouton « Autres actions » :
@@ -51,6 +54,44 @@
         font-weight: 600;
     }
 
+    /* Croix d'annulation de la ligne : le pavé natif qui porte la touche de
+     * suppression est masqué, cette croix le remplace au comptoir. On réserve
+     * la place à droite du prix pour qu'elles ne se chevauchent pas. */
+    /* Le sélecteur :has limite la réserve aux lignes qui portent réellement
+     * la croix : le reçu et l'historique, qui n'ont pas de croix, gardent
+     * leur mise en page d'origine. */
+    .orderline:has(.o_hanout_line_remove_item) .line-details {
+        padding-right: 2.25rem;
+    }
+
+    .o_hanout_line_remove_item {
+        position: absolute;
+        top: 50%;
+        right: .35rem;
+        z-index: 2;
+        transform: translateY(-50%);
+    }
+
+    .o_hanout_line_remove {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background-color: #f8d7da;
+        color: #b3261e;
+        font-size: 1rem;
+        line-height: 1;
+
+        &:active {
+            background-color: #b3261e;
+            color: #fff;
+        }
+    }
+
     /* Encaissement : cible tactile confortable, montant très lisible. */
     .pay-order-button,
     .fast-pay-button {
@@ -66,6 +107,51 @@
         font-size: 1.6rem;
         font-weight: 700;
     }
+}
+
+/* Badge d'alerte de stock sur la tuile produit (rupture / stock faible).
+ * La carte est déjà en position relative : le badge se pose sur l'image. */
+.o_hanout_stock_badge {
+    position: absolute;
+    top: .3rem;
+    left: .3rem;
+    z-index: 2;
+    padding: .1rem .35rem;
+    border-radius: .3rem;
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: #fff;
+    pointer-events: none;
+}
+
+.o_hanout_rupture {
+    background-color: #b3261e;
+}
+
+.o_hanout_faible {
+    background-color: #a15c00;
+}
+
+/* Niveau de stock du magasin, toujours visible sur la tuile d'un article
+ * suivi en stock. Fond rouge quand la boutique est épuisée. */
+.o_hanout_stock_level {
+    position: absolute;
+    bottom: .3rem;
+    left: .35rem;
+    z-index: 2;
+    padding: .05rem .3rem;
+    border-radius: .3rem;
+    background-color: rgba(0, 0, 0, .55);
+    color: #fff;
+    font-size: .7rem;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.o_hanout_stock_level.o_hanout_stock_empty {
+    background-color: #b3261e;
 }
 
 /* Les styles du ticket hanout (bandeau zellige, en-tête magasin, total

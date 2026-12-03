@@ -1,0 +1,84 @@
+// Styles du tableau de bord hanout
+// Palette cohérente avec hanout_pos.scss
+
+$hanout-primary: #2c3e50;
+$hanout-success: #27ae60;
+$hanout-warning: #f39c12;
+$hanout-danger: #e74c3c;
+$hanout-info: #3498db;
+$hanout-light: #ecf0f1;
+
+.o_hanout_dashboard {
+    // KPI Cards
+    .o_hanout_kpi_card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        border-radius: 0.75rem;
+
+        &:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08) !important;
+        }
+
+        .card-body {
+            min-height: 100px;
+        }
+    }
+
+    // États de chargement
+    .o_hanout_loading_overlay {
+        pointer-events: none;
+    }
+
+    // Responsive ajustements
+    @media (max-width: 767.98px) {
+        .o_hanout_dashboard_header {
+            flex-direction: column;
+            align-items: stretch !important;
+        }
+
+        .o_hanout_kpis {
+            --bs-gutter-x: 0.5rem;
+        }
+
+        .card-body[style*="height: 300px"] {
+            height: 250px !important;
+        }
+    }
+
+    // Animation d'entrée pour les cartes
+    .o_hanout_kpi_card {
+        animation: hanoutFadeInUp 0.4s ease-out backwards;
+    }
+
+    @keyframes hanoutFadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    // Stagger animation
+    .o_hanout_kpis > div:nth-child(1) .o_hanout_kpi_card { animation-delay: 0.05s; }
+    .o_hanout_kpis > div:nth-child(2) .o_hanout_kpi_card { animation-delay: 0.1s; }
+    .o_hanout_kpis > div:nth-child(3) .o_hanout_kpi_card { animation-delay: 0.15s; }
+    .o_hanout_kpis > div:nth-child(4) .o_hanout_kpi_card { animation-delay: 0.2s; }
+    .o_hanout_kpis > div:nth-child(5) .o_hanout_kpi_card { animation-delay: 0.25s; }
+    .o_hanout_kpis > div:nth-child(6) .o_hanout_kpi_card { animation-delay: 0.3s; }
+    .o_hanout_kpis > div:nth-child(7) .o_hanout_kpi_card { animation-delay: 0.35s; }
+    .o_hanout_kpis > div:nth-child(8) .o_hanout_kpi_card { animation-delay: 0.4s; }
+    .o_hanout_kpis > div:nth-child(9) .o_hanout_kpi_card { animation-delay: 0.45s; }
+    .o_hanout_kpis > div:nth-child(10) .o_hanout_kpi_card { animation-delay: 0.5s; }
+}
+
+// Page vide
+.o_hanout_dashboard_empty {
+    min-height: 60vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}

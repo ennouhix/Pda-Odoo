@@ -28,7 +28,7 @@
                         <field name="hanout_credit_limit"/>
                         <field name="hanout_credit_pending"/>
                         <field name="hanout_credit_available"
-                               groups="group_hanout_gerant"/>
+                               groups="hanout_gest.group_hanout_gerant"/>
                     </group>
                 </xpath>
             </field>

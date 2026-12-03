@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="hanout_line_buttons" xml:space="preserve">
+    <!-- Croix d'annulation sur chaque ligne du ticket (mode simplifié).
+         Le pavé quantité/prix/remise, qui porte la touche de suppression
+         native (⌫), est masqué par hanout_pos.scss : sans clavier physique,
+         le caissier n'a aucun moyen de retirer un article ajouté par erreur.
+         La croix est placée dans le slot « default » de la ligne, rendu
+         seulement dans le résumé du ticket en cours (pas sur le reçu ni sur
+         l'historique). Les pointer events sont stoppés pour ne pas déclencher
+         la sélection de ligne du composant Orderline. Handler :
+         hanoutRemoveLine, dans hanout_pos.js. -->
+    <t t-inherit="point_of_sale.OrderSummary" t-inherit-mode="extension">
+        <xpath expr="//Orderline" position="inside">
+            <t t-set-slot="default">
+                <li t-if="pos.config.hanout_simple_mode" class="o_hanout_line_remove_item">
+                    <button type="button"
+                            class="o_hanout_line_remove"
+                            aria-label="Annuler la ligne"
+                            title="Annuler la ligne"
+                            t-on-pointerdown.stop="() => {}"
+                            t-on-pointerup.stop="() => {}"
+                            t-on-click.stop="() => this.hanoutRemoveLine(line)">
+                        <i class="fa fa-times" role="img" aria-hidden="true"/>
+                    </button>
+                </li>
+            </t>
+        </xpath>
+    </t>
+</templates>

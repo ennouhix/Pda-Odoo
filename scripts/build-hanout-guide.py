@@ -31,7 +31,7 @@ from reportlab.platypus import (
 )
 
 
-MODULE_VERSION = "19.0.1.2.0"
+MODULE_VERSION = "19.0.1.8.0"
 GREEN = colors.HexColor("#1c3f34")
 GOLD = colors.HexColor("#b08a3e")
 GREY = colors.HexColor("#5a5a5a")
@@ -271,9 +271,9 @@ def couverture():
     story.append(bande)
     story.append(Spacer(1, 1.4 * cm))
     story.append(Paragraph(
-        "Vendre, encaisser, noter les dépenses, clôturer la caisse, "
-        "suivre le carnet de crédit : tout ce que le module ajoute à Odoo, "
-        "écran par écran.",
+        "Vendre, encaisser, recevoir les commandes, noter les dépenses, "
+        "clôturer la caisse, suivre le carnet de crédit : tout ce que le "
+        "module ajoute à Odoo, écran par écran.",
         ParagraphStyle(
             "intro", parent=STYLES["CouvertureSous"], fontSize=11.5,
             leading=17, textColor=colors.black, alignment=TA_CENTER,
@@ -350,6 +350,10 @@ def presentation():
         "calculé sur le bon théorique.",
         "Un <b>carnet de crédit client</b> : plafond, solde, écran des "
         "débiteurs et règlements partiels, sur la comptabilité native.",
+        "Des <b>alertes de rupture</b> sur les tuiles de la caisse, avec "
+        "réapprovisionnement et inventaire rapides au scan.",
+        "Des <b>achats fournisseurs</b> rattachés au magasin et une "
+        "réception guidée au scan, avec reliquat automatique.",
         "Deux <b>rôles</b> prêts à l'emploi : caissier et gérant.",
     ])
     story.append(h2("Ce que le module ne remplace pas"))
@@ -380,9 +384,9 @@ def installation():
     story = [h1("2. Installation et mise en route")]
     story.append(h2("Prérequis"))
     story.append(p(
-        "Odoo 19 Community avec les modules Point de Vente et Inventaire, "
-        "un plan comptable installé et une devise configurée (MAD dans la "
-        "base de démonstration)."
+        "Odoo 19 Community avec les modules Point de Vente, Inventaire et "
+        "Achats (<b>purchase_stock</b>), un plan comptable installé et une "
+        "devise configurée (MAD dans la base de démonstration)."
     ))
     story.append(h2("Installer le module"))
     story.append(encart(
@@ -451,6 +455,23 @@ def menus():
                                                 "activé par défaut."],
             ["Hanout &gt; Carnet &gt; Débiteurs", "Clients qui doivent "
                                                  "encore de l'argent."],
+            ["Hanout &gt; Stock &gt; Alertes de rupture", "Articles vendus en "
+                                                         "caisse épuisés ou "
+                                                         "sous leur seuil."],
+            ["Hanout &gt; Stock &gt; Réappro &amp; inventaire", "Entrée de stock "
+                                                             "au scan : "
+                                                             "réapprovisionnement "
+                                                             "ou comptage."],
+            ["Hanout &gt; Achats &gt; Réceptions à traiter", "Bons de "
+                                                           "réception "
+                                                           "fournisseur en "
+                                                           "attente, avec "
+                                                           "réception guidée "
+                                                           "au scan."],
+            ["Hanout &gt; Achats &gt; Commandes fournisseurs", "Commandes "
+                                                              "rattachées à un "
+                                                              "magasin "
+                                                              "(gérant)."],
             ["Hanout &gt; Magasins", "Fiches magasins (liste et formulaire)."],
             ["Hanout &gt; Configuration", "Réservé au gérant : magasins et "
                                           "caisses."],
@@ -560,16 +581,31 @@ def caisse():
     story.append(table(
         ["Masqué", "Conservé"],
         [
-            ["Pavé quantité / prix / remise", "Tuiles produits et catégories "
-                                              "en grand format"],
+            ["Pavé prix / remise",
+             "Tuiles produits et catégories en grand format, pavé numérique "
+             "pour la quantité"],
             ["Bouton historique des tickets", "Bouton « Payer » et paiement "
                                               "rapide espèces, en gros"],
-            ["Client, note, liste de prix, annulation",
+            ["Client, note, liste de prix, annulation de commande",
              "Bouton « Autres actions », limité au retour client"],
             ["Raccourcis de barre supérieure",
              "Recherche produit, scan code-barres, menu"],
         ],
         [7.6 * cm, (A4[0] - 4.2 * cm) - 7.6 * cm],
+    ))
+    story.append(h2("Modifier la quantité ou annuler un article"))
+    story.append(p(
+        "Pour vendre plusieurs unités, le caissier touche la ligne de "
+        "l'article dans le ticket : le pavé numérique apparaît. Il tape la "
+        "quantité, puis touche <b>Qty</b>. Les touches de prix et de remise "
+        "ne sont pas proposées en mode simplifié."
+    ))
+    story.append(p(
+        "Pour retirer un article, chaque ligne du ticket affiche à droite une "
+        "croix <b>✕</b>. Un appui sur la croix retire la ligne, sans rien "
+        "encaisser et sans passer par la sélection de la ligne. Pour vider "
+        "tout le ticket, retirer les lignes une à une ; l'annulation de "
+        "commande reste réservée au mode standard."
     ))
     story.append(h2("Retour client"))
     story.append(p(
@@ -808,8 +844,137 @@ def carnet():
     return story
 
 
+def stock():
+    story = [h1("10. Alertes de rupture et réappro au scan")]
+    story.append(p(
+        "En boutique, la rupture se voit tout de suite : les tuiles de la "
+        "caisse portent un badge, et le caissier peut réapprovisionner ou "
+        "compter un article sans quitter son poste."
+    ))
+    story.append(h2("Le badge des tuiles de caisse"))
+    story += bullets([
+        "Badge rouge <b>Rupture</b> : le stock disponible est épuisé.",
+        "Badge orange <b>Stock faible</b> : le stock disponible atteint le "
+        "<b>minimum de réapprovisionnement</b> de l'article.",
+        "Ce minimum est celui d'Odoo (règles de réapprovisionnement, champ "
+        "« Quantité minimale ») : un article sans règle n'est signalé "
+        "qu'une fois épuisé.",
+        "Seuls les articles suivis en stock ont un badge : les consommables "
+        "et les services n'ont pas de quantité et ne sont jamais signalés.",
+    ])
+    story.append(encart(
+        "Pour poser un seuil d'alerte, ouvrir la fiche de l'article, onglet "
+        "Inventaire, et ajouter une <b>règle de réapprovisionnement</b> avec "
+        "la quantité minimale souhaitée (par exemple 5)."
+    ))
+    story.append(h2("Hanout &gt; Stock &gt; Alertes de rupture"))
+    story.append(p(
+        "Liste les articles vendus en caisse qui sont épuisés ou sous leur "
+        "seuil, avec le stock disponible, le seuil et le code-barres. "
+        "L'écran est en lecture seule : il sert à préparer la commande "
+        "fournisseur, pas à corriger le stock."
+    ))
+    story.append(h2("Hanout &gt; Stock &gt; Réappro &amp; inventaire"))
+    story += numbered([
+        "Choisir l'opération : <b>Réapprovisionnement</b> ou "
+        "<b>Inventaire</b>.",
+        "Vérifier le magasin et son emplacement de stock (pré-remplis).",
+        "Scanner le code-barres de l'article : la fiche se renseigne seule. "
+        "Un code inconnu est signalé sans bloquer la saisie.",
+        "Saisir la quantité, puis cliquer <b>Valider</b>.",
+    ])
+    story.append(table(
+        ["Opération", "Ce qui se passe dans Odoo"],
+        [
+            ["Réapprovisionnement", "Transfert interne entrepôt → magasin, "
+                                    "validé immédiatement. Refusé si "
+                                    "l'entrepôt n'a pas le stock demandé."],
+            ["Inventaire", "Le stock du magasin est aligné sur la quantité "
+                           "comptée (ajustement d'inventaire natif)."],
+        ],
+        [4.4 * cm, (A4[0] - 4.2 * cm) - 4.4 * cm],
+    ))
+    story.append(p(
+        "Chaque validation laisse une trace : date, caissier, article, "
+        "quantité et transfert créé. La liste des opérations retrouve "
+        "l'historique, et le bouton <b>Nouveau scan</b> enchaîne la saisie "
+        "suivante sans ressaisir le magasin."
+    ))
+    story.append(encart(
+        "Les articles suivis par lot ou numéro de série ne passent pas par "
+        "le scan rapide : utiliser le module de scan complet (pda_base). "
+        "Les consommables et les services n'ont pas de stock : le scan les "
+        "signale et la validation est refusée."
+    ))
+    story.append(h2("Emplacement du magasin"))
+    story.append(p(
+        "La fiche magasin porte un champ <b>Emplacement du magasin</b>, "
+        "c'est-à-dire l'endroit où se trouve la marchandise vendue en "
+        "boutique. S'il est vide, le module prend l'emplacement source de la "
+        "caisse Point de Vente, puis l'emplacement de stock de l'entrepôt."
+    ))
+    return story
+
+
+def achats():
+    story = [h1("11. Achats et réception guidée")]
+    story.append(p(
+        "Le gérant commande chez le grossiste depuis Odoo ; à la livraison, "
+        "le caissier enregistre au scan ce qui arrive. La marchandise entre "
+        "directement dans le stock de la boutique, prête à être vendue."
+    ))
+    story.append(h2("Commander"))
+    story += numbered([
+        "Ouvrir <b>Hanout &gt; Achats &gt; Commandes fournisseurs</b> "
+        "(menu du gérant).",
+        "Créer la demande d'achat : fournisseur, articles, quantités, prix.",
+        "Vérifier le champ <b>Magasin hanout</b> : c'est la boutique qui "
+        "recevra la marchandise (pré-rempli si la société n'a qu'un "
+        "magasin).",
+        "Confirmer la commande : Odoo crée le bon de réception, rangé dans "
+        "l'emplacement de stock du magasin.",
+    ])
+    story.append(encart(
+        "Pour un entrepôt configuré en réception à deux ou trois étapes, le "
+        "circuit standard est conservé : la marchandise passe par "
+        "l'entrée/qualité, puis le réapprovisionnement du magasin se fait "
+        "depuis l'entrepôt."
+    ))
+    story.append(h2("Recevoir au scan"))
+    story += numbered([
+        "Ouvrir <b>Hanout &gt; Achats &gt; Réceptions à traiter</b>, ou le "
+        "bouton <b>Réception guidée</b> de la commande ou du bon de "
+        "réception.",
+        "L'écran liste les articles attendus, avec la quantité commandée "
+        "déjà remplie.",
+        "Scanner chaque carton : la quantité reçue de l'article augmente de "
+        "1. Un article absent de la commande est signalé.",
+        "Ajuster si besoin les quantités, ou cliquer <b>Tout recevoir</b>.",
+        "Cliquer <b>Valider la réception</b> : le stock entre dans la "
+        "boutique.",
+    ])
+    story.append(h2("Livraison partielle"))
+    story.append(p(
+        "Si le fournisseur livre moins que commandé, saisir la quantité "
+        "réellement reçue : Odoo valide la réception et crée un <b>reliquat</b> "
+        "pour le reste. Le reliquat apparaît dans « Réceptions à traiter » et "
+        "dans la commande, pour être réceptionné à la prochaine livraison."
+    ))
+    story.append(h2("Contrôles"))
+    story += bullets([
+        "Une quantité reçue supérieure à la commande est refusée : modifier "
+        "la commande si le fournisseur a livré davantage.",
+        "Un bon déjà clôturé ne peut pas être réceptionné une seconde fois.",
+        "Les articles suivis par lot ou numéro de série passent par la "
+        "réception standard d'Odoo.",
+        "Une commande sans magasin hanout garde le circuit d'achat standard : "
+        "pas de réception guidée.",
+    ])
+    return story
+
+
 def droits():
-    story = [h1("10. Droits et groupes")]
+    story = [h1("12. Droits et groupes")]
     story.append(table(
         ["Groupe", "Droits"],
         [
@@ -820,8 +985,8 @@ def droits():
              "caisse."],
             ["Gérant Hanout",
              "Tout le caissier, plus la configuration des magasins et des "
-             "caisses et la suppression des dépenses. Voit le crédit "
-             "disponible des clients."],
+             "caisses, les commandes fournisseurs et la suppression des "
+             "dépenses. Voit le crédit disponible des clients."],
         ],
         [4 * cm, (A4[0] - 4.2 * cm) - 4 * cm],
     ))
@@ -834,7 +999,7 @@ def droits():
 
 
 def technique():
-    story = [h1("11. Fonctionnement technique")]
+    story = [h1("13. Fonctionnement technique")]
     story.append(p(
         "Cette section résume ce que le module stocke et où, pour un "
         "administrateur ou un développeur qui reprend l'installation."
@@ -844,11 +1009,16 @@ def technique():
         ["Objet", "Contenu"],
         [
             ["hanout.shop", "Magasin : nom, code, société, entrepôt, "
-                            "coordonnées, séquence de ticket, caisses."],
+                            "emplacement de stock, coordonnées, séquence de "
+                            "ticket, caisses."],
             ["hanout.expense", "Dépense de caisse : libellé, catégorie, "
                                "montant, date, magasin, session, auteur."],
             ["hanout.credit.payment", "Formulaire de règlement du carnet "
                                       "(client, montant, journal, date)."],
+            ["hanout.stock.operation", "Trace d'un réapprovisionnement ou "
+                                       "d'un inventaire au scan."],
+            ["hanout.receipt", "Écran transitoire de réception guidée : "
+                              "articles attendus, scan et quantités reçues."],
         ],
         [4.6 * cm, (A4[0] - 4.2 * cm) - 4.6 * cm],
     ))
@@ -865,13 +1035,19 @@ def technique():
                             "enregistrement."],
             ["res.partner", "Plafond, solde, crédit en session, crédit "
                             "disponible, bouton de règlement."],
+            ["product.product", "Alerte de rupture (stock épuisé ou sous "
+                                "seuil) exposée à la caisse."],
+            ["purchase.order", "Magasin hanout destinataire et réception "
+                               "rangée dans la boutique."],
+            ["stock.picking", "Magasin de la réception et bouton de "
+                              "réception guidée."],
         ],
         [3.6 * cm, (A4[0] - 4.2 * cm) - 3.6 * cm],
     ))
     story.append(h2("Règles et contrôles"))
     story += bullets([
-        "Deux règles d'enregistrement limitent magasins et dépenses aux "
-        "sociétés de l'utilisateur.",
+        "Trois règles d'enregistrement limitent magasins, dépenses et "
+        "opérations de stock aux sociétés de l'utilisateur.",
         "Le magasin d'une caisse et d'une dépense doit être celui de sa "
         "société.",
         "Une caisse en mode simplifié doit avoir un magasin ; une caisse "
@@ -886,7 +1062,8 @@ def technique():
     story.append(p(
         "Le mode simplifié est une classe posée sur l'écran de caisse quand "
         "la caisse est en mode hanout, complétée par une feuille de style qui "
-        "masque pavé, actions et raccourcis et agrandit les cibles tactiles. "
+        "masque prix/remise, actions et raccourcis, garde le pavé numérique "
+        "pour la quantité et agrandit les cibles tactiles. "
         "Le retour client est marqué dans le gabarit de la fenêtre « Autres "
         "actions »."
     ))
@@ -895,18 +1072,20 @@ def technique():
         "La suite couvre la création des magasins et des séquences, la "
         "numérotation des tickets, l'ouverture de caisse, les dépenses et "
         "leur effet sur le théorique, le cloisonnement par société, les "
-        "règles du carnet et son règlement partiel."
+        "règles du carnet et son règlement partiel, les alertes de rupture, "
+        "les opérations de stock au scan et les achats (réception complète, "
+        "partielle, scan et contrôles)."
     ))
     story.append(encart(
         "docker compose run --rm odoo odoo -d hanout_dev -u hanout_gest "
         "--test-tags /hanout_gest --stop-after-init<br/><br/>"
-        "31 tests, 0 échec sur la base de démonstration."
+        "59 tests, 0 échec sur la base de démonstration."
     ))
     return story
 
 
 def limites():
-    story = [h1("12. Limites connues et suite")]
+    story = [h1("14. Limites connues et suite")]
     story.append(h2("Limites de cette version"))
     story += bullets([
         "Le dépassement de plafond est refusé au moment où le ticket est "
@@ -918,14 +1097,17 @@ def limites():
         "dans les vues et analyses standard d'Odoo.",
         "Un seul entrepôt par magasin, pas de gestion de lots ni de "
         "numéros de série dans l'interface simplifiée.",
+        "Le badge de caisse lit le stock de la boutique, alors que la liste "
+        "« Alertes de rupture » s'appuie sur le stock global de la société : "
+        "les deux écrans peuvent diverger.",
+        "La réception guidée ne s'applique qu'aux entrepôts à une étape de "
+        "réception ; en deux ou trois étapes, le circuit standard d'Odoo est "
+        "conservé.",
     ])
     story.append(h2("Suite prévue"))
     story.append(table(
         ["Lot", "Contenu"],
         [
-            ["3", "Alertes de rupture en caisse, réapprovisionnement et "
-                  "inventaire rapide par scan."],
-            ["4", "Achats fournisseurs et réception guidée."],
             ["5", "Tableau de bord gérant : chiffre d'affaires, marge, top "
                   "produits, dettes."],
             ["6", "Industrialisation : sauvegardes, mises à jour, formation "
@@ -950,8 +1132,8 @@ def corps(entrees):
     story += sommaire(entrees)
     for section in (
         presentation(), installation(), menus(), magasins(), caisse(),
-        vendre(), depenses(), cloture(), carnet(), droits(), technique(),
-        limites(),
+        vendre(), depenses(), cloture(), carnet(), stock(), achats(),
+        droits(), technique(), limites(),
     ):
         story += section
     return story

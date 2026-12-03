@@ -11,11 +11,11 @@ Référence du module : [../addons/custom/hanout_gest/README.md](../addons/custo
 
 | Élément | Valeur |
 | --- | --- |
-| Version du module | `19.0.1.2.0` (manifest) |
+| Version du module | `19.0.1.8.0` (manifest) |
 | Modules | `hanout_gest` (métier), `hanout_demo` (données de test, `noupdate="1"`) |
-| Dépendances | `point_of_sale`, `stock` |
-| Tests | 31 tests, 0 échec (`--test-tags /hanout_gest`) |
-| Base de dev | `hanout_dev` (démo installée) |
+| Dépendances | `point_of_sale`, `purchase_stock`, `stock`, `pda_base` |
+| Tests | 59 tests, 0 échec (`--test-tags /hanout_gest`) |
+| Base de dev | `hanout_dev` (démo installée : catalogue de 61 articles, stock, seuils, clients carnet) |
 | Base « live » | `Odoo_19` sur le conteneur `odoo-pda-web`, port 8069 |
 
 Livré :
@@ -25,8 +25,15 @@ Livré :
   cloisonnement multi-société.
 - **Lot 2** — carnet de crédit : moyen de paiement `pay_later`, plafond par
   client, contrôle à l'encaissement, écran des débiteurs, règlement partiel.
+- **Lot 3** — alertes de rupture : badge `Rupture` / `Stock faible` sur les
+  tuiles POS, liste des articles sous seuil, réapprovisionnement et inventaire
+  rapides au scan via le service `pda_base`, stock visible et vente bloquée à
+  zéro.
+- **Lot 4** — achats fournisseurs : commande rattachée au magasin, réception
+  rangée dans la boutique et écran de réception guidée au scan (reliquat
+  automatique en cas de livraison partielle).
 
-Reste à faire : lots 3 à 6 (voir [Backlog](#backlog)).
+Reste à faire : lots 5 et 6 (voir [Backlog](#backlog)).
 
 ## Démarrer
 
@@ -66,8 +73,13 @@ Terminer un POC par `env.cr.rollback()` pour ne rien laisser en base.
 hanout_gest/
   __manifest__.py          version, data, assets point_of_sale._assets_pos
   models/
-    hanout_shop.py         hanout.shop : magasin + séquence de ticket
+    hanout_shop.py         hanout.shop : magasin, séquence, emplacement de stock
     hanout_expense.py      hanout.expense : dépense de caisse
+    hanout_stock_operation.py  hanout.stock.operation : réappro / inventaire
+    hanout_receipt.py      hanout.receipt : réception guidée au scan
+    purchase_order.py      purchase.order : magasin et réception boutique
+    stock_picking.py       stock.picking : magasin de la réception
+    product_product.py     alerte de rupture (compute + search) et champs POS
     hanout_credit_payment.py  hanout.credit.payment : wizard de règlement
     pos_config.py          magasin, mode simplifié, moyen de paiement carnet
     pos_order.py           nom du ticket HCS/2026/000042
@@ -76,9 +88,10 @@ hanout_gest/
     res_partner.py         plafond, solde, crédit en session, règlement
   security/
     hanout_security.xml    catégorie, privilège, groupes caissier/gérant
-    hanout_rules.xml       ir.rule société (magasins, dépenses)
+    hanout_rules.xml       ir.rule société (magasins, dépenses, opérations de stock)
     ir.model.access.csv    ACL
-  views/                   vues + menus (menus dans hanout_menus.xml)
+  views/                   vues + menus (menus dans hanout_menus.xml),
+                           hanout_purchase_views.xml pour achats/réception
   migrations/
     19.0.1.1.0/post-migrate.py  séquences de ticket des magasins existants
     19.0.1.1.1/post-migrate.py  retrait du NOT NULL + nettoyage mode simple
@@ -88,6 +101,8 @@ hanout_gest/
     scss/hanout_receipt.scss  ticket zellige
     xml/hanout_receipt.xml    en-tête/pied du ticket
     xml/hanout_control_buttons.xml  marque le bouton retour (o_hanout_refund)
+    xml/hanout_line_buttons.xml     croix d'annulation de chaque ligne (mode simplifié)
+    xml/hanout_stock_badge.xml      badge rupture / stock faible des tuiles
   tests/test_hanout_gest.py
 ```
 
@@ -103,7 +118,7 @@ res.partner : hanout_credit_limit / _balance / _pending / _available
 
 | Modèle | Champs et comportements clés |
 | --- | --- |
-| `hanout.shop` | `name`, `code` (unique/société), `company_id`, `warehouse_id`, `phone`, `address`, `sequence_id`, `pos_config_ids`. `create` crée la séquence `CODE/%(range_year)s/` (padding 6) ; `write` sur `code` met à jour le préfixe. `action_hanout_open_pos()` ouvre la caisse unique ou liste les caisses. |
+| `hanout.shop` | `name`, `code` (unique/société), `company_id`, `warehouse_id`, `stock_location_id`, `phone`, `address`, `sequence_id`, `pos_config_ids`. `create` crée la séquence `CODE/%(range_year)s/` (padding 6) ; `write` sur `code` met à jour le préfixe. `action_hanout_open_pos()` ouvre la caisse unique ou liste les caisses. `_hanout_stock_location()` : emplacement saisi, sinon source de la caisse active, sinon `warehouse_id.lot_stock_id`. |
 | `hanout.expense` | `name`, `category` (7 valeurs), `amount` > 0, `date`, `shop_id` obligatoire (défaut = magasin unique), `session_id`, `user_id`, `note`. Refus si session `closed` ; société du magasin = société de la dépense. |
 | `pos.config` | `hanout_shop_id`, `hanout_simple_mode`, `_hanout_ensure_credit_method()`, `_hanout_use_shop_sequence()`, `action_hanout_apply_simple_mode()`. |
 | `pos.session` | `hanout_shop_id` (related stocké), `hanout_expense_ids`, `hanout_expense_total`, `_compute_cash_balance` diminué des dépenses, `action_hanout_view_expenses()`. |
@@ -111,6 +126,12 @@ res.partner : hanout_credit_limit / _balance / _pending / _available
 | `pos.payment` | `_hanout_check_credit_limit(values)` appelé **avant** `create`. |
 | `res.partner` | Plafond, solde comptable, crédit en session, disponible, `_search_hanout_credit_balance`, `action_hanout_register_credit_payment()`. |
 | `hanout.credit.payment` | Wizard : `partner_id`, `balance`, `pending`, `amount`, `journal_id`, `payment_date`, `reference`. `action_register()` crée et valide un `account.payment` client puis réconcilie les créances ouvertes (FIFO). |
+| `purchase.order` | `hanout_shop_id` (magasin destinataire, pré-rempli si un seul magasin), `hanout_pending_picking_id` (réception en attente, calculé). À la confirmation, `_hanout_route_receipt_to_shop()` redirige le bon de réception vers l'emplacement du magasin (entrepôt à une étape de réception uniquement). Bouton `action_hanout_guided_receipt()`. |
+| `stock.picking` | `hanout_shop_id` (related stocké de `purchase_id.hanout_shop_id`), `action_hanout_guided_receipt()` : ouvre l'assistant, refuse un bon non fournisseur, clôturé ou sans magasin. |
+| `hanout.receipt` | Assistant transitoire : `picking_id`, `shop_id`/`partner_id`/`origin` (related), `barcode`, `line_ids`, `note`. `default_get` crée une ligne par mouvement avec la quantité commandée déjà remplie ; `_onchange_barcode()` ajoute 1 à la ligne scannée ; `action_receive_all()` remplit tout ; `action_validate()` contrôle les quantités, écrit `move.quantity`/`picked`, valide avec `skip_backorder=True` (reliquat créé automatiquement) et notifie le résultat. |
+| `hanout.receipt.line` | `receipt_id`, `move_id`, `product_id`/`barcode`/`product_uom_qty`/`uom_id` (related), `quantity` (reçu, modifiable). |
+| `hanout.stock.operation` | Historique des entrées de stock au scan : `name` (calculé stocké), `operation` (`restock`/`inventory`), `shop_id`, `company_id` (related stocké), `barcode`, `product_id`, `quantity`, `source_location_id`, `shop_location_id`, `picking_id`, `state` (`draft`/`done`), `date`, `user_id`, `note`. `action_apply()` délègue à `pda.service` (transfert interne ou inventaire), refuse les articles suivis en lot/série, les quantités invalides et une seconde validation. `action_new_operation()` enchaîne un scan vierge. |
+| `product.product` | `hanout_reordering_min_qty` (seuil, calculé, lu en sudo), `hanout_low_stock` (booléen calculé + `search='_search_hanout_low_stock'`), surcharge `_load_pos_data_fields()` pour charger `qty_available` et le seuil dans la caisse. |
 
 ## Décisions techniques (et pourquoi)
 
@@ -137,13 +158,48 @@ res.partner : hanout_credit_limit / _balance / _pending / _available
    base, la règle « mode simplifié ⇒ magasin » est un `@api.constrains`, et
    `create` active le mode simplifié dès qu'un magasin est fourni.
 5. **Mode simplifié = classe CSS, pas de fork de l'interface.** Le JS pose
-   `o_hanout_simple` sur `<body>`, le SCSS masque pavé/actions/raccourcis et
-   agrandit les cibles. Le retour client est marqué dans la fenêtre « Autres
-   actions » par héritage de template, avec un repli CSS
-   `:not(:has(.fa-undo))`.
+   `o_hanout_simple` sur `<body>`, le SCSS masque prix/remise, actions et
+   raccourcis et agrandit les cibles. Le retour client est marqué dans la
+   fenêtre « Autres actions » par héritage de template, avec un repli CSS
+   `:not(:has(.fa-undo))`. Le pavé numérique reste affiché pour saisir la
+   quantité (`getNumpadButtons` patche `ProductScreen` : les cases prix et
+   remise sont désactivées et masquées en `visibility` pour garder la grille).
+   Une croix sur chaque ligne du ticket, via le slot `default` de `Orderline`
+   dans `OrderSummary` (donc jamais sur le reçu ni l'historique), avec un
+   patch de `OrderSummary` (`hanoutRemoveLine`), supprime l'article au doigt.
+   Les pointer events de la croix sont stoppés pour ne pas sélectionner la
+   ligne.
 6. **Contrôle du plafond avant écriture.** `pos.payment.create` valide les
    `vals_list` puis appelle `super()` : un refus ne laisse aucun paiement en
    base, ce qui évite les demi-écritures si l'appelant attrape l'erreur.
+7. **Réappro/inventaire = service `pda_base`, pas de duplication.**
+   `hanout.stock.operation` appelle `pda.service._create_and_validate_move()`
+   (transfert interne entrepôt → magasin) et `_apply_inventory()` (ajustement
+   `stock.quant`), en rattrapant `PdaError` pour relancer un `UserError` lisible.
+   Le module ajoute ce que le service ne fait pas : contrôle du stock
+   disponible à la source, refus des articles suivis en lot/série et trace
+   historique de l'opération.
+8. **Badge calculé côté serveur, rendu côté caisse.** Le stock n'est pas un
+   champ stocké : `hanout_low_stock` est calculé et doté d'un `search=` pour
+   alimenter l'action « Alertes de rupture ». La caisse reçoit `qty_available`
+   et le seuil via `_load_pos_data_fields()`, et le template `ProductCard`
+   décide du libellé (`Rupture` si ≤ 0, sinon `Stock faible`).
+9. **Réception boutique = redirection du bon, pas un nouveau modèle d'achat.**
+   `purchase.order` garde le circuit natif ; `button_approve` (appelé par
+   `button_confirm`, y compris en double validation) décale seulement la
+   destination du bon de réception vers l'emplacement du magasin. Pour un
+   entrepôt en réception à plusieurs étapes, on ne touche à rien : le circuit
+   qualité/entrée reste maître et la marchandise arrive dans l'entrepôt. La
+   réception guidée écrit `quantity`/`picked` sur les mouvements puis valide
+   avec `skip_backorder=True`, ce qui évite l'assistant de reliquat tout en
+   laissant `_action_done` créer le bon de reliquat. Les articles suivis par
+   lot/série sont renvoyés vers la réception standard.
+10. **Seuil lu en sudo.** `reordering_min_qty` agrège
+   `stock.warehouse.orderpoint`, dont la lecture est réservée à
+   `stock.group_stock_user` ; le champ `hanout_reordering_min_qty` le relit
+   avec `sudo()` pour qu'une caisse sans droit stock ne casse pas au chargement
+   des produits. Le groupe `Caissier Hanout` implique tout de même
+   `stock.group_stock_user`, nécessaire à l'inventaire et au transfert.
 
 ## Pièges Odoo 19 rencontrés
 
@@ -159,6 +215,13 @@ res.partner : hanout_credit_limit / _balance / _pending / _available
 | `pos.order.name` reste `/` à la création | Le nom vient de `pos_reference` : à vérifier via `_get_order_name_from_pos_reference()`, pas à la création ORM. |
 | `noupdate="1"` sur `hanout_demo` | Modifier une donnée existante du fichier ne s'applique pas aux bases déjà installées. Le moyen de paiement carnet ajouté à la caisse démo n'existe donc que sur une installation neuve : sur une base existante, cliquer « Appliquer le mode hanout simple » (caisse fermée). |
 | Base de dev avec session POS ouverte | Bloque les écritures de configuration (moyens de paiement, caisse). Fermer ou créer une caisse de test. |
+| `stock.warehouse.orderpoint` lisible seulement par `stock.group_stock_user` | Un `read()` de `reordering_min_qty` (compute `compute_sudo=False`) lève `AccessError` pour un utilisateur POS sans droit stock : d'où `hanout_reordering_min_qty` calculé en `sudo()`. |
+| Champ calculé non stocké en domaine | `('hanout_low_stock', '=', True)` exige une méthode `search=` (`_search_hanout_low_stock`), sinon `ValueError: Cannot convert ... to SQL`. |
+| Champs délégués `_inherits` dans un domaine | Utiliser `('product_tmpl_id.available_in_pos', '=', True)` plutôt que `available_in_pos` sur `product.product`. |
+| `stock.quant` refuse les articles non stockables | `Quants cannot be created for consumables or services`. Vérifier `product.is_storable` avant tout réappro/inventaire : les consommmables (`type='consu'`, `is_storable=False`) et les services n'ont pas de quant. |
+| `stock.move.quantity` en 19 | C'est la quantité réelle (l'ancien `quantity_done`) ; écrire `quantity` puis `picked=True` avant `button_validate`. |
+| `button_validate` sur réception partielle | Ouvre l'assistant de reliquat ; dans un wizard, valider avec `skip_backorder=True` : Odoo crée le reliquat sans boîte de dialogue. |
+| `dev_mode = xml` (config/odoo.conf) | Les vues sont relues depuis le disque à chaque requête alors que le registre reste celui du démarrage : un champ ajouté côté Python mais absent de la base donne côté client `"hanout.shop"."stock_location_id" field is undefined`. Toujours `-u hanout_gest` après une modification de modèle, en local comme sur `Odoo_19`. |
 
 ## Conventions du dépôt
 
@@ -197,7 +260,7 @@ docker compose run --rm odoo odoo -d hanout_dev -u hanout_gest \
 
 Classes : `TestHanoutShop`, `TestHanoutOpenPos`,
 `TestHanoutTicketSequence`, `TestHanoutCompanyRules`, `TestHanoutExpense`,
-`TestHanoutCredit`. Les `ERROR: duplicate key ...` et
+`TestHanoutCredit`, `TestHanoutStock`, `TestHanoutPurchase`. Les `ERROR: duplicate key ...` et
 `null value in column "name"` du log sont attendus (`assertRaises` sur
 `IntegrityError`).
 
@@ -205,13 +268,25 @@ Classes : `TestHanoutShop`, `TestHanoutOpenPos`,
 magasin `HT`, une caisse et une session ouverte. `TestHanoutCredit` crée en
 plus une caisse dédiée (sans session) pour y brancher le moyen de paiement
 carnet, et une facture client postée pour tester la réconciliation.
+`TestHanoutStock` crée un article stockable, un emplacement de magasin et des
+quants : il vérifie le badge, la recherche de rupture, la lecture sans droit
+stock, le réappro (avec contrôle du stock source), l'inventaire et les refus
+(double validation, emplacements identiques, articles non stockables).
+Les tests d'alerte créent un consommable et un service : ni l'un ni l'autre
+ne doit être signalé (pas de quant, donc `qty_available` toujours à 0).
+Le code-barres est aussi résolu côté serveur (`create`/`write`) : un test
+crée une opération avec le seul code-barres, un autre vérifie le message
+clair sur un code inconnu.
+`TestHanoutPurchase` crée un fournisseur, un article stockable et une
+commande rattachée au magasin : il vérifie la destination de la réception,
+la réception complète et partielle (reliquat), le scan, le refus d'une
+surdose, le refus des articles suivis par lot, le circuit standard d'une
+commande sans magasin et l'ouverture de l'assistant depuis la commande.
 
 ## Backlog
 
 | Lot | Contenu | Notes de mise en œuvre |
 | --- | --- | --- |
-| 3 | Alertes de rupture en caisse, réappro, inventaire rapide par scan | Réutiliser `pda_base` (service de scan, `stock.quant`) ; badges de seuil `product.reordering_min_qty` dans les tuiles POS. |
-| 4 | Achats fournisseurs et réception guidée | `purchase.order` natif + écran simplifié, pas de nouveau modèle d'achat. |
 | 5 | Tableau de bord gérant : CA, marge, top produits, dettes | Vues `pos.order`/`account.move.line` en graph/pivot, ou tableau de bord OWL dédié. |
 | 6 | Industrialisation | Sauvegardes, script d'upgrade, formation caissier, jeu de tests sur base vierge. |
 
@@ -227,9 +302,16 @@ Dettes techniques identifiées :
   migration ou une action de masse plutôt que le bouton manuel.
 - **Rapports** : aucun rapport dédié (ventes, dépenses, dettes) ; tout passe
   par les vues standard.
-- **Vérification visuelle** : le mode simplifié et le bouton retour ont été
-  vérifiés au niveau du bundle (CSS/JS) et du template, pas cliqués dans un
-  navigateur réel.
+- **Vérification visuelle** : le mode simplifié, le bouton retour et le
+  nouveau badge de rupture ont été vérifiés au niveau du bundle (CSS/JS) et
+  du template, pas cliqués dans un navigateur réel.
+- **Réception en plusieurs étapes** : la redirection vers la boutique ne
+  s'applique qu'aux entrepôts à une étape de réception ; en deux ou trois
+  étapes, la réception guidée range la marchandise dans l'entrepôt et le
+  réapprovisionnement du magasin reste à faire.
+- **Seuil d'alerte** : il vient des règles de réapprovisionnement Odoo, à
+  créer article par article ; un réglage par magasin (seuil propre à la
+  boutique) demanderait un champ dédié.
 
 ## Liens utiles
 

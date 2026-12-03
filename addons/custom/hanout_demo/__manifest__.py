@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': "Hanout Demo",
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.4.0',
     'summary': "Comptes et données de test pour une caisse hanout",
     'description': """
 Hanout Demo
@@ -14,7 +14,12 @@ développement :
 * un magasin « Hanout Casablanca » avec son adresse et son téléphone ;
 * une caisse Point de Vente en mode hanout simplifié, avec paiement rapide
   en espèces ;
-* un petit catalogue d'épicerie (huit articles avec prix et codes-barres) ;
+* un catalogue de hanout réaliste : sept catégories de caisse et une
+  soixantaine d'articles avec prix en dirhams, codes-barres, stock en
+  boutique et en réserve, seuils de réapprovisionnement (alertes de rupture) ;
+* trois clients du carnet de crédit avec des plafonds différents ;
+* un fournisseur et une demande d'achat d'exemple, pour tester la réception
+  guidée ;
 * deux dépenses de caisse d'exemple.
 
 À installer uniquement sur une base de test : les données sont créées en
@@ -27,6 +32,7 @@ développement :
     'data': [
         'data/hanout_demo_data.xml',
     ],
+    'post_init_hook': 'post_init',
     'installable': True,
     'application': False,
     'auto_install': False,
